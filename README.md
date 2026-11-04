@@ -108,3 +108,6 @@ Thanks for building this together.
 ## LICENSE
 
 This project has been licensed under MIT. For more details, see [`LICENSE`](LICENSE.md).
+
+
+**AI Usage Disclosure:** AI assisted with the coding; the project idea and it's direction are of the team's original work.
