@@ -90,9 +90,9 @@ function ComparisonIsland({
   const state = useStore();
   const board = currentBoard(state);
   const [closed, setClosed] = useState(false);
-  // Selecting one connected card is passive, so start as a compact pill that leaves the
-  // canvas usable. An explicit multi-selection opens the full comparison.
-  const [collapsed, setCollapsed] = useState(Boolean(activeNodeId));
+  // Selection is often a step toward something else (merging, deleting, branching), so the
+  // island always starts as a compact pill and expands only when clicked.
+  const [collapsed, setCollapsed] = useState(true);
   const [expandedDetails, setExpandedDetails] = useState(false);
   const [prices, setPrices] = useState(loadPrices);
   const [pricingOpen, setPricingOpen] = useState(false);
