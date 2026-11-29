@@ -370,6 +370,77 @@ describe('unified message bar routing and drafts', () => {
       model: 'exact-local-model',
     });
   });
+  it('branches a follow-up from a used card instead of adding a second question', async () => {
+    const s = store.useStore.getState();
+    const boardId = board().id;
+    const parent = s.sendComposerMessage(boardId, null, 'First question', { x: 0, y: 0 })!;
+    await settled();
+    const history = store.useStore.getState().past.length;
+    // The parent is still selected: its next message must become a linked child card.
+    s.setComposerDraft(boardId, parent, 'Follow-up');
+    const child = s.sendComposerMessage(boardId, parent, 'Follow-up', { x: 0, y: 0 });
+    expect(child).toBeTruthy();
+    expect(child).not.toBe(parent);
+    expect(board().edges).toEqual([expect.objectContaining({ source: parent, target: child })]);
+    expect(board().nodes.find((n) => n.id === child)?.selected).toBe(true);
+    expect(store.useStore.getState().composerDrafts[draftKey(boardId, parent)]).toBeUndefined();
+    await settled();
+    const byId = (id: string) => board().nodes.find((n) => n.id === id)!;
+    expect(byId(parent).data.messages.map((m) => m.content)).toEqual([
+      'First question',
+      'Test reply',
+    ]);
+    expect(byId(child!).data.messages.map((m) => m.content)).toEqual(['Follow-up', 'Test reply']);
+    // The child sends its parent's conversation as inherited context.
+    const payload = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string);
+    expect(payload.messages.map((m: { content: string }) => m.content)).toEqual([
+      'First question',
+      'Test reply',
+      'Follow-up',
+    ]);
+    // Creating the branch and its first turn is a single undo step.
+    expect(store.useStore.getState().past).toHaveLength(history + 1);
+    s.undo();
+    expect(board().nodes.map((n) => n.id)).toEqual([parent]);
+    expect(board().edges).toHaveLength(0);
+  });
+  it('applies a branch model choice to the new card without relabelling the parent', async () => {
+    const s = store.useStore.getState();
+    const boardId = board().id;
+    const parent = s.sendComposerMessage(boardId, null, 'Question', { x: 0, y: 0 })!;
+    await settled();
+    const before = structuredClone(board().nodes[0].data);
+    expect(s.setComposerModel(boardId, parent, 'ollama', 'branch-model')).toBe(true);
+    expect(board().nodes[0].data).toEqual(before);
+    const child = s.sendComposerMessage(boardId, parent, 'Try another model', { x: 0, y: 0 })!;
+    expect(board().nodes.find((n) => n.id === child)?.data).toMatchObject({
+      provider: 'ollama',
+      model: 'branch-model',
+    });
+    expect(store.useStore.getState().branchModels).toEqual({});
+    await settled();
+    expect(JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string)).toMatchObject({
+      provider: 'ollama',
+      model: 'branch-model',
+    });
+  });
+  it('never appends a second question and waits for an unanswered one to be regenerated', async () => {
+    const s = store.useStore.getState();
+    const boardId = board().id;
+    const chat = s.sendComposerMessage(boardId, null, 'Only question', { x: 0, y: 0 })!;
+    await settled();
+    const calls = vi.mocked(fetch).mock.calls.length;
+    await s.generate(chat, 'Sneaky second question');
+    expect(board().nodes[0].data.messages.filter((m) => m.role === 'user')).toHaveLength(1);
+    expect(vi.mocked(fetch).mock.calls).toHaveLength(calls);
+    // A failed request leaves an unanswered question: branching would stack two user turns.
+    s.updateNode(chat, { messages: board().nodes[0].data.messages.slice(0, 1) });
+    expect(s.sendComposerMessage(boardId, chat, 'Follow-up', { x: 0, y: 0 })).toBeNull();
+    expect(board().nodes).toHaveLength(1);
+    // Regenerating the card itself still works.
+    await s.generate(chat);
+    expect(board().nodes[0].data.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+  });
   it('rejects stale, ambiguous, streaming and invalid model changes without rerouting', () => {
     const s = store.useStore.getState();
     const first = s.addNode('chat', { x: 0, y: 0 });

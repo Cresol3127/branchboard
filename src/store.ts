@@ -36,7 +36,7 @@ import {
   validateOrganization,
 } from './organization';
 import { validateAnnotations } from './annotations';
-import { composerTarget, draftKey } from './composer';
+import { awaitsReply, composerTarget, draftKey, isUsedConversation } from './composer';
 import { isProviderId, type AIConfig, type ProviderId, type PublicProvider } from './providers';
 import type { ModelDiscoveryState } from './modelDiscovery';
 import {
@@ -377,6 +377,8 @@ type State = {
   streaming: Record<string, boolean>;
   composerDrafts: Record<string, string>;
   composerModels: Record<string, { provider: ProviderId; model: string }>;
+  /** Session-only model choice for the next branch from a used card, keyed by draftKey. */
+  branchModels: Record<string, { provider: ProviderId; model: string }>;
   modelPreferences: ModelPreferences;
   modelPreferenceError: string;
   rememberModel: (choice: ModelChoice) => void;
@@ -742,6 +744,7 @@ export const useStore = create<State>((set, get) => {
     ...loadWorkspace(),
     composerDrafts: {},
     composerModels: {},
+    branchModels: {},
     ...loadModelPreferences(),
     rememberModel: (choice) => {
       if (!isProviderId(choice.provider) || !validModelId(choice.model)) return;
@@ -768,7 +771,14 @@ export const useStore = create<State>((set, get) => {
         !validModelId(model)
       )
         return false;
-      if (nodeId !== null)
+      if (nodeId !== null && target.kind === 'chat' && isUsedConversation(target.node))
+        set((s) => ({
+          branchModels: {
+            ...s.branchModels,
+            [draftKey(boardId, nodeId)]: { provider, model: model.trim() },
+          },
+        }));
+      else if (nodeId !== null)
         state.updateNode(nodeId, { provider, model: model.trim(), error: undefined }, true);
       else
         set((s) => ({
@@ -800,18 +810,38 @@ export const useStore = create<State>((set, get) => {
         (nodeId !== null && state.streaming[nodeId])
       )
         return null;
+      const branching = target.kind === 'chat' && isUsedConversation(target.node);
+      // Never stack two user turns: an unanswered question must be regenerated first.
+      if (branching && awaitsReply(target.node)) return null;
+      const branchChoice = branching ? state.branchModels[draftKey(boardId, nodeId)] : undefined;
       const selection = state.composerModels[boardId] || state.modelPreferences.recent[0];
       const provider =
-        target.kind === 'chat'
+        branchChoice?.provider ??
+        (target.kind === 'chat'
           ? target.node.data.provider || 'openai'
-          : selection?.provider || 'openai';
+          : selection?.provider || 'openai');
       const model =
-        target.kind === 'chat'
+        branchChoice?.model ??
+        (target.kind === 'chat'
           ? target.node.data.model || state.model
-          : selection?.model || state.model;
+          : selection?.model || state.model);
       if (!state.providers.find((p) => p.id === provider)?.configured) {
         set({ modelsOpen: true, settingsProvider: provider });
         return null;
+      }
+      if (branching) {
+        // branch() records the single undo step; the first turn joins it.
+        const child = get().branch(nodeId!);
+        if (!child) return null;
+        if (branchChoice) get().updateNode(child, { provider, model });
+        void get().generate(child, text, false);
+        get().setComposerDraft(boardId, nodeId, '');
+        set((s) => {
+          const branchModels = { ...s.branchModels };
+          delete branchModels[draftKey(boardId, nodeId)];
+          return { branchModels };
+        });
+        return child;
       }
       if (target.kind === 'chat' && target.node.data.contextTokenLimit) {
         const messages = contextFor(nodeId!, board.nodes, board.edges);
@@ -1160,6 +1190,11 @@ export const useStore = create<State>((set, get) => {
         ),
         composerModels: Object.fromEntries(
           Object.entries(get().composerModels).filter(([key]) => key !== id),
+        ),
+        branchModels: Object.fromEntries(
+          Object.entries(get().branchModels).filter(
+            ([key]) => !key.startsWith(`${JSON.stringify([id]).slice(0, -1)},`),
+          ),
         ),
         organization: {
           ...o,
@@ -1626,7 +1661,8 @@ export const useStore = create<State>((set, get) => {
       }
       let messages = [...node.data.messages];
       if (text !== undefined) {
-        if (!text.trim()) return;
+        // One question per card: new questions branch, they never append to a used card.
+        if (!text.trim() || isUsedConversation(node)) return;
         messages.push({ id: uid(), role: 'user', content: text.trim() });
       } else {
         if (messages.at(-1)?.role === 'assistant') messages.pop();

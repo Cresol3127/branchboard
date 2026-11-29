@@ -1376,3 +1376,14 @@ select:not([multiple]):not([size]):disabled {
 :root[data-theme='dark'] .board-node {
   background: var(--md-sys-color-surface-container-high, #2b2c2f);
 }
+/* "Branching from" label in the message bar (one question per card). */
+.composer-branching {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--primary);
+  font-size: var(--md-type-label-medium, 12px);
+  font-weight: 500;
+  white-space: nowrap;
+}

@@ -267,7 +267,9 @@ function ComparisonIsland({
       ? `▼ ${tree.linearSavingsPercent}% reduction`
       : null
     : tree
-      ? `Saved ${number(tree.tokensSaved)} tokens (${tree.savingsPercent}%)`
+      ? tree.actualBranchedInput > 0
+        ? `Saved ${number(tree.tokensSaved)} tokens (${tree.savingsPercent}%)`
+        : null
       : selectionAnalysis?.type === 'chain'
         ? (selectionAnalysis.linearSavingsPercent ?? 0) > 0
           ? `▼ ${selectionAnalysis.linearSavingsPercent}% reduction`
@@ -278,17 +280,14 @@ function ComparisonIsland({
 
   let pinnedBanner: ReactNode = null;
 
-  if (tree && tree.isLinearSequence && tree.linearTurns && !tree.totalLinearInput) {
+  if (tree && !tree.totalLinearInput && !tree.actualBranchedInput) {
     // No provider-reported usage yet: there is nothing real to compare.
     pinnedBanner = (
       <div className="token-efficiency-banner" role="status" aria-live="polite">
         <Layers size={16} className="token-efficiency-icon" aria-hidden />
         <div className="token-efficiency-content">
           <strong>No token usage yet</strong>
-          <p>
-            Send messages in this chain to compare what a linear chat costs against branching from
-            the root prompt.
-          </p>
+          <p>Token savings appear once providers report usage for replies in this tree.</p>
         </div>
       </div>
     );
@@ -311,7 +310,7 @@ function ComparisonIsland({
         </div>
       </div>
     );
-  } else if (tree && !tree.isLinearSequence && tree.hypotheticalLinearInput > 0) {
+  } else if (tree && !tree.isLinearSequence && tree.actualBranchedInput > 0) {
     pinnedBanner = (
       <div className="token-efficiency-banner" role="status" aria-live="polite">
         <Zap size={16} className="token-efficiency-icon" aria-hidden />
