@@ -47,13 +47,18 @@ charges; model tests do not send board content.
 
 ## Working with conversations
 
-- Select two or more conversations with **Ctrl/⌘-drag** to open the token comparison island.
-  It compares the latest reply for each conversation. Historical replies use estimates;
+- Select two or more conversations with **Ctrl/⌘-drag** (or Shift-click) to show the token
+  comparison pill; click it to expand. It compares the latest reply for each conversation. Historical replies use estimates;
   provider-reported usage is shown when available. Add your own per-model USD rates to see
   cost estimates. These are not billing records.
-- Select exactly two non-group cards and choose **Merge selected parents** to create a blank
-  shared child. It inherits both histories as context; creation and both connections undo
-  together.
+- Select two answered cards (or a written note and a card) and the message bar switches to
+  **Merging 2 cards**: your message creates one shared child below them and asks there.
+  It inherits both histories as context; creation, both connections and the question undo
+  together. The **Merge** button in the bar under the selection, or **Merge selected
+  parents**, creates the shared card without asking yet.
+- New cards appear without refitting the canvas: the view pans only when a card would be
+  off-screen, and never changes your zoom. Follow-ups are placed below their card and
+  sibling branches fan out to the right.
 - Each card holds one question and its answer. With an answered card selected, the
   message bar shows **Branching from** and your next message opens a new linked card that
   inherits the conversation so far.

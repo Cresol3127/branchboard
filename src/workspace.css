@@ -1387,3 +1387,38 @@ select:not([multiple]):not([size]):disabled {
   font-weight: 500;
   white-space: nowrap;
 }
+/* Selection bar: labelled actions floating above a multi-card selection. */
+.selection-bar > [role='toolbar'] {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--md-sys-color-surface-container-high, var(--surface));
+  box-shadow:
+    0 2px 6px 2px rgb(0 0 0 / 0.15),
+    0 1px 2px rgb(0 0 0 / 0.3);
+  animation:
+    motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
+    motion-drop-in var(--motion-spatial-fast) var(--ease-spatial-fast);
+}
+.selection-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: calc(var(--radius-control) - 4px);
+  color: var(--text);
+  font-size: var(--md-type-label-large, 14px);
+  font-weight: 500;
+}
+.selection-bar button.primary-action {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.selection-bar button:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.selection-bar button.primary-action:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}

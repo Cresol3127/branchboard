@@ -10,6 +10,8 @@ import {
   useReactFlow,
   useNodesInitialized,
   getViewportForBounds,
+  NodeToolbar,
+  Position,
   type XYPosition,
 } from '@xyflow/react';
 import {
@@ -21,6 +23,7 @@ import {
   FolderOpen,
   GitBranch,
   GitMerge,
+  Trash2,
   Grid2X2,
   ImageDown,
   HelpCircle,
@@ -60,6 +63,7 @@ import { CanvasNode } from './components/Nodes';
 import { MessageBar } from './components/MessageBar';
 import { TokenComparison } from './components/TokenComparison';
 import { edgeTypes } from './components/CenterEdge';
+import { composerTarget } from './composer';
 import { useModelDiscovery } from './components/useModelDiscovery';
 import { Help, ModelsPanel, SettingsPanel } from './components/Settings';
 import { useCanvasLayout } from './components/useCanvasLayout';
@@ -213,7 +217,15 @@ function Workspace() {
   const mergeSelectedParents = () => {
     const id = state.mergeParents();
     if (!id) return;
+    useStore.setState({
+      historyTarget: { boardId: board.id, nodeId: id, focus: false, reveal: true },
+    });
     requestAnimationFrame(() => requestAnimationFrame(focusComposer));
+  };
+  /** Selection bar Merge: ask straight away when both cards have content, else merge blank. */
+  const mergeFromSelectionBar = () => {
+    if (composerTarget(board, state.streaming).kind === 'merge') focusComposer();
+    else mergeSelectedParents();
   };
   const related = useMemo(() => {
     const ids = new Set(board.nodes.filter((n) => n.selected).map((n) => n.id));
@@ -270,6 +282,12 @@ function Workspace() {
     });
   }, [flow, fitPadding]);
   useEffect(() => {
+    // An empty canvas has nothing to frame. Mark it fitted now so its first card never
+    // triggers a late whole-canvas fit (new cards are revealed by panning instead).
+    if (!board.nodes.length && !board.annotations?.items.length) {
+      if (!initiallyFitted.current.has(board.id)) initiallyFitted.current.add(board.id);
+      return;
+    }
     if (
       (!nodesInitialized && board.nodes.length > 0) ||
       readyBoardId !== board.id ||
@@ -306,6 +324,45 @@ function Workspace() {
   useEffect(() => {
     if (!nodesInitialized || !historyTarget || historyTarget.boardId !== board.id) return;
     let cancelled = false;
+    if (historyTarget.reveal) {
+      // New cards: pan only if the card is outside the usable area; never change the zoom.
+      const frame = requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const node = flow.getInternalNode(historyTarget.nodeId);
+          const pane = canvas.current?.querySelector('.react-flow')?.getBoundingClientRect();
+          if (cancelled || !node || !pane) return;
+          const { x, y, zoom } = flow.getViewport();
+          const padding = fitPadding();
+          const width = (node.measured.width ?? (Number(node.style?.width) || 340)) * zoom;
+          const height = (node.measured.height ?? (Number(node.style?.height) || 380)) * zoom;
+          const left = node.internals.positionAbsolute.x * zoom + x;
+          const top = node.internals.positionAbsolute.y * zoom + y;
+          const area = {
+            left: parseFloat(padding.left),
+            right: pane.width - parseFloat(padding.right),
+            top: parseFloat(padding.top),
+            bottom: pane.height - parseFloat(padding.bottom),
+          };
+          const shift = (start: number, size: number, min: number, max: number) =>
+            start < min
+              ? min - start
+              : start + size > max
+                ? Math.max(min - start, max - start - size)
+                : 0;
+          const dx = shift(left, width, area.left, area.right);
+          const dy = shift(top, height, area.top, area.bottom);
+          if (!dx && !dy) return;
+          void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 }).then(() => {
+            if (useStore.getState().currentId === board.id)
+              useStore.getState().setViewport(flow.getViewport());
+          });
+        }),
+      );
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+      };
+    }
     void flow
       .fitView({
         nodes: [{ id: historyTarget.nodeId }],
@@ -386,7 +443,11 @@ function Workspace() {
   };
   const add = (type: BoardNode['type'], point?: XYPosition) => {
     const id = state.addNode(type, positionFor(type, point));
-    if (!point) requestAnimationFrame(() => requestAnimationFrame(fit));
+    // Never refit the whole canvas for one new card: pan to it only when it is out of view.
+    if (!point)
+      useStore.setState({
+        historyTarget: { boardId: board.id, nodeId: id, focus: false, reveal: true },
+      });
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (type === 'chat') focusComposer();
@@ -1072,6 +1133,31 @@ function Workspace() {
                 open={annotationsOpen}
                 onClose={() => setAnnotationsOpen(false)}
               />
+              <NodeToolbar
+                nodeId={selectedParents.map((n) => n.id)}
+                isVisible={selectedParents.length >= 2}
+                // Below the selection: the top edge is shared with the token island and header.
+                position={Position.Bottom}
+                offset={12}
+                className="selection-bar nodrag nopan"
+              >
+                <div role="toolbar" aria-label="Selection actions">
+                  {mergeable && (
+                    <button
+                      type="button"
+                      className="primary-action"
+                      onClick={mergeFromSelectionBar}
+                    >
+                      <GitMerge size={16} aria-hidden="true" />
+                      Merge
+                    </button>
+                  )}
+                  <button type="button" onClick={removeSelection}>
+                    <Trash2 size={16} aria-hidden="true" />
+                    Delete {selectedParents.length} cards
+                  </button>
+                </div>
+              </NodeToolbar>
               {grid && (
                 <Background
                   variant={BackgroundVariant.Dots}
@@ -1179,7 +1265,9 @@ function Workspace() {
           <MessageBar
             positionForConversation={() => positionFor('chat')}
             onCreate={(id) =>
-              useStore.setState({ historyTarget: { boardId: board.id, nodeId: id, focus: false } })
+              useStore.setState({
+                historyTarget: { boardId: board.id, nodeId: id, focus: false, reveal: true },
+              })
             }
           />
           <TokenComparison />
