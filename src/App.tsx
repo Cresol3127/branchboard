@@ -26,6 +26,7 @@ import {
   HelpCircle,
   LayoutGrid,
   Map,
+  LocateFixed,
   Maximize,
   Moon,
   Sun,
@@ -42,7 +43,6 @@ import {
   ZoomIn,
   ZoomOut,
   MoreHorizontal,
-  Scan,
   Type,
   Unlink,
   Link2,
@@ -1158,7 +1158,7 @@ function Workspace() {
                     }
                   }}
                 >
-                  <Scan size={18} />
+                  <LocateFixed size={16} />
                 </IconButton>
               )}
             </div>
