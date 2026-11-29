@@ -54,8 +54,11 @@ charges; model tests do not send board content.
 - Select exactly two non-group cards and choose **Merge selected parents** to create a blank
   shared child. It inherits both histories as context; creation and both connections undo
   together.
+- Each card holds one question and its answer. With an answered card selected, the
+  message bar shows **Branching from** and your next message opens a new linked card that
+  inherits the conversation so far.
 - Connections are automatic. Branch a conversation or drop a card near another card's
-  right edge; paths begin at each card's hidden center origin.
+  right edge; each line is aimed from one card's centre to the other's.
 - The first Models or Settings panel docks. Drag its divider or focus it and use the arrow
   keys to resize. Additional panels float; use the snap menu or drag a panel to a screen
   edge to arrange it beside the canvas.

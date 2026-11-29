@@ -12,3 +12,14 @@ export function composerTarget(board: Board): ComposerTarget {
 
 export const draftKey = (boardId: string, nodeId: string | null) =>
   JSON.stringify([boardId, nodeId]);
+
+/**
+ * One question per card: once a conversation card holds a user turn, a new message
+ * becomes a branch (a child card) instead of a second turn in the same card.
+ */
+export const isUsedConversation = (node: Pick<BoardNode, 'type' | 'data'>) =>
+  node.type === 'chat' && node.data.messages.some((m) => m.role === 'user');
+
+/** A used card whose last turn is an unanswered question cannot be branched from yet. */
+export const awaitsReply = (node: Pick<BoardNode, 'data'>) =>
+  node.data.messages.at(-1)?.role === 'user';
