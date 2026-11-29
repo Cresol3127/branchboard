@@ -90,7 +90,9 @@ function ComparisonIsland({
   const state = useStore();
   const board = currentBoard(state);
   const [closed, setClosed] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  // Selecting one connected card is passive, so start as a compact pill that leaves the
+  // canvas usable. An explicit multi-selection opens the full comparison.
+  const [collapsed, setCollapsed] = useState(Boolean(activeNodeId));
   const [expandedDetails, setExpandedDetails] = useState(false);
   const [prices, setPrices] = useState(loadPrices);
   const [pricingOpen, setPricingOpen] = useState(false);
@@ -276,7 +278,21 @@ function ComparisonIsland({
 
   let pinnedBanner: ReactNode = null;
 
-  if (tree && tree.isLinearSequence && tree.linearTurns) {
+  if (tree && tree.isLinearSequence && tree.linearTurns && !tree.totalLinearInput) {
+    // No provider-reported usage yet: there is nothing real to compare.
+    pinnedBanner = (
+      <div className="token-efficiency-banner" role="status" aria-live="polite">
+        <Layers size={16} className="token-efficiency-icon" aria-hidden />
+        <div className="token-efficiency-content">
+          <strong>No token usage yet</strong>
+          <p>
+            Send messages in this chain to compare what a linear chat costs against branching from
+            the root prompt.
+          </p>
+        </div>
+      </div>
+    );
+  } else if (tree && tree.isLinearSequence && tree.linearTurns) {
     pinnedBanner = (
       <div className="token-efficiency-banner" role="status" aria-live="polite">
         <Zap size={16} className="token-efficiency-icon" aria-hidden />
@@ -295,7 +311,7 @@ function ComparisonIsland({
         </div>
       </div>
     );
-  } else if (tree && !tree.isLinearSequence) {
+  } else if (tree && !tree.isLinearSequence && tree.hypotheticalLinearInput > 0) {
     pinnedBanner = (
       <div className="token-efficiency-banner" role="status" aria-live="polite">
         <Zap size={16} className="token-efficiency-icon" aria-hidden />
