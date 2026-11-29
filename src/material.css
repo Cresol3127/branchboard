@@ -31,6 +31,16 @@
   --radius-control: 20px;
   --radius-panel: 16px;
   --radius-window: 28px;
+  /* M3 type scale (web px). Use these roles instead of ad-hoc sizes; never go below 11px. */
+  --md-type-title-large: 22px;
+  --md-type-title-medium: 16px;
+  --md-type-body-large: 16px;
+  --md-type-body-medium: 14px;
+  --md-type-body-small: 12px;
+  --md-type-label-large: 14px;
+  --md-type-label-medium: 12px;
+  --md-type-label-small: 11px;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23444746' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color: var(--text);
   background: var(--app-bg);
   color-scheme: light;
@@ -44,6 +54,7 @@
   --branch-violet: #b9a5ea;
   --branch-teal: #79c9c3;
   --shadow: 0 1px 3px #00000030, 0 4px 12px #00000016;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c4c7c5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 h1,
 h2,
@@ -254,7 +265,7 @@ h3 {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--panel);
+  background-color: var(--panel);
   font-size: 14px;
   color: var(--text);
 }
@@ -569,8 +580,8 @@ h3 {
   border-bottom: 0;
 }
 .node-heading .icon-button {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 .model-selector {
   padding: 6px 16px;
@@ -620,7 +631,7 @@ h3 {
 }
 .composer-routing select {
   padding: 6px 8px;
-  background: var(--md-sys-color-surface-container-low);
+  background-color: var(--md-sys-color-surface-container-low);
   border-radius: 16px;
 }
 .unified-composer textarea {
