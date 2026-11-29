@@ -7,6 +7,7 @@ import { providerIds } from '../src/providers';
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3001);
 const app = createApp({
+  allowedHosts: (process.env.BRANCHBOARD_ALLOWED_HOSTS || '').split(','),
   apiKey: process.env.OPENAI_API_KEY,
   model: process.env.OPENAI_MODEL,
   baseURL: process.env.OPENAI_BASE_URL,

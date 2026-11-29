@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import { createApp } from '../server/app';
 import { sseData } from '../server/stream';
 
@@ -48,6 +48,112 @@ describe('local AI API', () => {
     const response = await fetch(`${url}/api/config`);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.text()).not.toContain('sk-private-test');
+  });
+  it('rejects DNS-rebound hosts even when Origin matches Host', async () => {
+    const url = await listen(
+      createServer(createApp({ apiKey: 'sk-rebind', baseURL: 'https://api.example' })),
+    );
+    const { port } = new URL(url);
+    // Node's fetch cannot forge Host, so speak raw HTTP like a rebound browser would.
+    const raw = (host: string, method = 'GET', body?: string) =>
+      new Promise<{ status: number; text: string }>((resolve, reject) => {
+        const req = request(
+          {
+            host: '127.0.0.1',
+            port,
+            method,
+            path: method === 'GET' ? '/api/config' : '/api/config',
+            headers: {
+              Host: host,
+              Origin: `http://${host}`,
+              ...(body ? { 'Content-Type': 'application/json' } : {}),
+            },
+          },
+          (res) => {
+            let text = '';
+            res.on('data', (chunk) => (text += chunk));
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
+          },
+        );
+        req.on('error', reject);
+        req.end(body);
+      });
+    const patch = JSON.stringify({ provider: 'openai', baseURL: 'https://attacker.example/v1' });
+    expect((await raw(`attacker.example:${port}`)).status).toBe(403);
+    expect((await raw(`attacker.example:${port}`, 'POST', patch)).status).toBe(403);
+    expect((await raw(`localhost:${port}`)).status).toBe(200);
+    expect((await raw(`[::1]:${port}`)).status).toBe(200);
+    expect((await raw(`app.localhost:${port}`)).status).toBe(200);
+    const config = JSON.parse((await raw(`localhost:${port}`)).text);
+    expect(config.providers[0].baseURL).toBe('https://api.example');
+  });
+  it('admits extra hostnames only when explicitly allowed', async () => {
+    const url = await listen(createServer(createApp({ allowedHosts: ['branchboard.lan', ' '] })));
+    const { port } = new URL(url);
+    const status = (host: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(
+          { host: '127.0.0.1', port, path: '/api/config', headers: { Host: host } },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+    expect(await status(`branchboard.lan:${port}`)).toBe(200);
+    expect(await status(`other.lan:${port}`)).toBe(403);
+  });
+  it('never moves a saved key to a new base URL without re-entering it', async () => {
+    const url = await listen(
+      createServer(createApp({ apiKey: 'sk-saved', baseURL: 'https://api.example/v1' })),
+    );
+    const moved = await post(`${url}/api/config`, {
+      provider: 'openai',
+      baseURL: 'https://attacker.example/v1',
+    });
+    expect(moved.status).toBe(400);
+    expect((await moved.json()).error).toContain('Enter the API key again');
+    const unchanged = await (await fetch(`${url}/api/config`)).json();
+    expect(unchanged.providers[0]).toMatchObject({
+      baseURL: 'https://api.example/v1',
+      hasKey: true,
+    });
+    // Re-saving the same URL, or moving with a fresh key, remain allowed.
+    expect(
+      (await post(`${url}/api/config`, { provider: 'openai', baseURL: 'https://api.example/v1' }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await post(`${url}/api/config`, {
+          provider: 'openai',
+          baseURL: 'https://other.example/v1',
+          apiKey: 'sk-new',
+        })
+      ).status,
+    ).toBe(200);
+  });
+  it('does not send a saved Ollama key to a draft URL under test', async () => {
+    let authorization: string | undefined = 'unset';
+    const upstream = await listen(
+      createServer((req, res) => {
+        authorization = req.headers.authorization;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ models: [{ name: 'llama-test' }] }));
+      }),
+    );
+    const url = await listen(
+      createServer(
+        createApp({
+          providers: { ollama: { apiKey: 'ollama-secret', baseURL: 'http://127.0.0.1:9' } },
+        }),
+      ),
+    );
+    const response = await post(`${url}/api/providers/ollama/test`, { baseURL: upstream });
+    expect(response.status).toBe(200);
+    expect(authorization).toBeUndefined();
   });
   it('rejects cross-origin configuration requests', async () => {
     const url = await listen(createServer(createApp()));

@@ -135,7 +135,19 @@ export function providerRegistry(options: ProviderOptions) {
   const update = (id: ProviderId, value: unknown) => {
     const patch = validatePatch(value);
     const task = pending.then(async () => {
-      const next = { ...configs, [id]: { ...configs[id], ...patch } };
+      const current = configs[id];
+      // Moving a saved key to a new endpoint must be an explicit choice: otherwise a request
+      // that only changes baseURL would make the server send the existing key elsewhere.
+      if (
+        patch.baseURL !== undefined &&
+        patch.baseURL !== current.baseURL &&
+        patch.apiKey === undefined &&
+        current.apiKey
+      )
+        throw new Error(
+          'Enter the API key again to change the base URL. A saved key is never sent to a new endpoint.',
+        );
+      const next = { ...configs, [id]: { ...current, ...patch } };
       if (options.configPath) {
         const temporary = `${options.configPath}.${randomUUID()}.tmp`;
         try {
@@ -209,7 +221,12 @@ export async function fetchModels(
   for (let i = 0; i < 50; i++) {
     const endpoint = isOllama(id) ? '/api/tags' : `/models${page}`;
     const response = await checked(
-      await fetch(`${baseURL}${endpoint}`, { headers: headers(id, config), signal }),
+      await fetch(`${baseURL}${endpoint}`, {
+        // Saved credentials belong to the saved endpoint only. A draft URL being tested
+        // must never receive them, or any caller could redirect a key to another host.
+        headers: headers(id, baseURL === config.baseURL ? config : { ...config, apiKey: '' }),
+        signal,
+      }),
     );
     const data = await response.json();
     const list = isOllama(id) || id === 'google' ? data.models : data.data;
