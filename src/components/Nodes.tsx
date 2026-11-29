@@ -96,8 +96,16 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
     selectedNodes.every((n) => n.type !== 'group') &&
     canConnect(selectedNodes[1].id, selectedNodes[0].id, board.edges);
   const [connectOpen, setConnectOpen] = useState(false);
+  /** Keep a newly created card in view without changing the zoom. */
+  const revealNew = (child: string) => {
+    if (child)
+      useStore.setState({
+        historyTarget: { boardId: board.id, nodeId: child, focus: false, reveal: true },
+      });
+  };
   const mergeSelectedParents = () => {
     const id = state.mergeParents();
+    revealNew(id);
     if (id)
       requestAnimationFrame(() =>
         document.querySelector<HTMLTextAreaElement>('.unified-composer textarea')?.focus(),
@@ -265,7 +273,12 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                               const child = state.branchFromMessage(id, m.id);
                               if (child)
                                 useStore.setState({
-                                  historyTarget: { boardId: board.id, nodeId: child, focus: false },
+                                  historyTarget: {
+                                    boardId: board.id,
+                                    nodeId: child,
+                                    focus: false,
+                                    reveal: true,
+                                  },
                                 });
                             }}
                           >
@@ -311,7 +324,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                           {data.error ? 'Retry' : 'Regenerate'}
                         </button>
                       )}
-                      <button onClick={() => state.branch(id)}>
+                      <button onClick={() => revealNew(state.branch(id))}>
                         <GitBranch size={12} />
                         Branch
                       </button>
@@ -345,7 +358,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
         {menu && (
           <Menu x={menu.x} y={menu.y} label="Node actions" onClose={() => setMenu(null)}>
             {type !== 'group' && (
-              <button role="menuitem" onClick={() => state.branch(id)}>
+              <button role="menuitem" onClick={() => revealNew(state.branch(id))}>
                 Branch conversation
               </button>
             )}

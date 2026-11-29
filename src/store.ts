@@ -36,7 +36,13 @@ import {
   validateOrganization,
 } from './organization';
 import { validateAnnotations } from './annotations';
-import { awaitsReply, composerTarget, draftKey, isUsedConversation } from './composer';
+import {
+  awaitsReply,
+  composerTarget,
+  destinationId,
+  draftKey,
+  isUsedConversation,
+} from './composer';
 import { isProviderId, type AIConfig, type ProviderId, type PublicProvider } from './providers';
 import type { ModelDiscoveryState } from './modelDiscovery';
 import {
@@ -397,7 +403,14 @@ type State = {
   ) => string | null;
   storageError: string;
   toast: string;
-  historyTarget: { boardId: string; nodeId: string; messageId?: string; focus?: boolean } | null;
+  historyTarget: {
+    boardId: string;
+    nodeId: string;
+    messageId?: string;
+    focus?: boolean;
+    /** Pan just enough to show the card, keeping the zoom: used for newly created cards. */
+    reveal?: boolean;
+  } | null;
   checkpoint: () => void;
   newBoard: () => void;
   switchBoard: (id: string) => void;
@@ -443,6 +456,9 @@ type State = {
 export const currentBoard = (s: Pick<State, 'boards' | 'currentId'>) =>
   s.boards.find((b) => b.id === s.currentId)!;
 const controllers = new Map<string, AbortController>();
+/** Spacing for new branch and merge cards: room for the connection between cards. */
+const BRANCH_GAP_X = 60;
+const BRANCH_GAP_Y = 80;
 const remapContext = (data: NodeData, remap: Map<string, string>): NodeData => ({
   ...data,
   ...(data.contextInclude
@@ -647,11 +663,14 @@ export const useStore = create<State>((set, get) => {
       return '';
     if (record) checkpoint();
     const origin = absolutePosition(parent, b.nodes);
+    // Trees grow downward: the first follow-up sits under its parent and later siblings fan
+    // out to the right. Collision resolution below keeps every card visible.
+    const siblings = b.edges.filter((e) => e.source === id).length;
     const child = makeNode(
       'chat',
       position || {
-        x: origin.x + (Number(parent.style?.width) || 340) + 100,
-        y: origin.y + b.edges.filter((e) => e.source === id).length * 180,
+        x: origin.x + siblings * ((Number(parent.style?.width) || 340) + BRANCH_GAP_X),
+        y: origin.y + (Number(parent.style?.height) || 380) + BRANCH_GAP_Y,
       },
     );
     child.data.color = parent.data.color;
@@ -702,15 +721,14 @@ export const useStore = create<State>((set, get) => {
       height: Number(node.style?.height) || 380,
     });
     const positions = parents.map((parent) => absolutePosition(parent, b.nodes));
-    const right = Math.max(...positions.map((position, i) => position.x + size(parents[i]).width));
-    const top = Math.min(...positions.map((position) => position.y));
+    // The merged card sits below both parents, centred between them.
+    const middle =
+      positions.reduce((sum, position, i) => sum + position.x + size(parents[i]).width / 2, 0) /
+      parents.length;
     const bottom = Math.max(
       ...positions.map((position, i) => position.y + size(parents[i]).height),
     );
-    const child = makeNode('chat', {
-      x: right + 100,
-      y: top + (bottom - top) / 2 - 190,
-    });
+    const child = makeNode('chat', { x: middle - 170, y: bottom + BRANCH_GAP_Y });
     const label = (title: string) => title.trim().slice(0, 60) || 'Untitled';
     child.data.title = `Merge · ${label(parents[0].data.title)} + ${label(parents[1].data.title)}`;
     const firstChat = parents.find((parent) => parent.type === 'chat');
@@ -758,11 +776,11 @@ export const useStore = create<State>((set, get) => {
     setComposerModel: (boardId, nodeId, provider, model) => {
       const state = get();
       const board = currentBoard(state);
-      const target = composerTarget(board);
+      const target = composerTarget(board, state.streaming);
       if (
         board.id !== boardId ||
         target.kind === 'choose' ||
-        (target.kind === 'chat' ? target.node.id : null) !== nodeId ||
+        destinationId(target) !== nodeId ||
         (nodeId !== null && state.streaming[nodeId]) ||
         !isProviderId(provider) ||
         !selectableProviders(state.providers, state.modelDiscovery).some(
@@ -771,7 +789,10 @@ export const useStore = create<State>((set, get) => {
         !validModelId(model)
       )
         return false;
-      if (nodeId !== null && target.kind === 'chat' && isUsedConversation(target.node))
+      if (
+        nodeId !== null &&
+        (target.kind === 'merge' || (target.kind === 'chat' && isUsedConversation(target.node)))
+      )
         set((s) => ({
           branchModels: {
             ...s.branchModels,
@@ -799,17 +820,45 @@ export const useStore = create<State>((set, get) => {
     sendComposerMessage: (boardId, nodeId, text, position) => {
       const state = get();
       const board = currentBoard(state);
-      const target = composerTarget(board);
+      const target = composerTarget(board, state.streaming);
       // Reject stale submissions rather than sending a draft to a newly selected conversation.
       if (
         board.id !== boardId ||
         target.kind === 'choose' ||
-        (target.kind === 'chat' ? target.node.id : null) !== nodeId ||
+        destinationId(target) !== nodeId ||
         !text.trim() ||
         text.length > 100_000 ||
         (nodeId !== null && state.streaming[nodeId])
       )
         return null;
+      if (target.kind === 'merge') {
+        const choice = state.branchModels[draftKey(boardId, nodeId)];
+        // Same inheritance rule as mergeParents(): the leftmost chat parent's model.
+        const inherited = [...target.nodes]
+          .sort((a, c) => {
+            const pa = absolutePosition(a, board.nodes),
+              pc = absolutePosition(c, board.nodes);
+            return pa.x - pc.x || pa.y - pc.y || a.id.localeCompare(c.id);
+          })
+          .find((n) => n.type === 'chat' && n.data.provider && n.data.model);
+        const provider = choice?.provider ?? inherited?.data.provider ?? 'openai';
+        if (!state.providers.find((p) => p.id === provider)?.configured) {
+          set({ modelsOpen: true, settingsProvider: provider });
+          return null;
+        }
+        // mergeParents() records the single undo step; the first turn joins it.
+        const child = get().mergeParents();
+        if (!child) return null;
+        if (choice) get().updateNode(child, choice);
+        void get().generate(child, text, false);
+        get().setComposerDraft(boardId, nodeId, '');
+        set((s) => {
+          const branchModels = { ...s.branchModels };
+          delete branchModels[draftKey(boardId, nodeId)];
+          return { branchModels };
+        });
+        return child;
+      }
       const branching = target.kind === 'chat' && isUsedConversation(target.node);
       // Never stack two user turns: an unanswered question must be regenerated first.
       if (branching && awaitsReply(target.node)) return null;

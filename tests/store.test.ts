@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { composerTarget, draftKey } from '../src/composer';
+import { composerTarget, destinationId, draftKey } from '../src/composer';
 import { absolutePosition, contextFor, estimateTokens } from '../src/graph';
 import { providerDefinitions, providerIds } from '../src/providers';
 import { emptyOrganization } from '../src/organization';
@@ -441,6 +441,71 @@ describe('unified message bar routing and drafts', () => {
     await s.generate(chat);
     expect(board().nodes[0].data.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
   });
+  it('merges two answered cards and asks in the merged card with one send and one undo', async () => {
+    const s = store.useStore.getState();
+    const boardId = board().id;
+    const left = s.sendComposerMessage(boardId, null, 'Left question', { x: 0, y: 0 })!;
+    await settled();
+    select(); // a new root card needs an empty selection
+    const right = s.sendComposerMessage(boardId, null, 'Right question', { x: 600, y: 0 })!;
+    await settled();
+    select(left, right);
+    const target = composerTarget(board());
+    expect(target.kind).toBe('merge');
+    const destination = destinationId(target)!;
+    expect(destination).toBe(`merge:${[left, right].sort().join(',')}`);
+    const history = store.useStore.getState().past.length;
+    const child = s.sendComposerMessage(boardId, destination, 'Combine them', { x: 0, y: 0 })!;
+    expect(
+      board()
+        .edges.filter((e) => e.target === child)
+        .map((e) => e.source)
+        .sort(),
+    ).toEqual([left, right].sort());
+    await settled();
+    const merged = board().nodes.find((n) => n.id === child)!;
+    expect(merged.data.messages.map((m) => m.content)).toEqual(['Combine them', 'Test reply']);
+    const payload = JSON.parse(vi.mocked(fetch).mock.calls.at(-1)![1]!.body as string);
+    expect(payload.messages.map((m: { content: string }) => m.content)).toEqual([
+      'Left question',
+      'Test reply',
+      'Right question',
+      'Test reply',
+      'Combine them',
+    ]);
+    expect(store.useStore.getState().past).toHaveLength(history + 1);
+    s.undo();
+    expect(
+      board()
+        .nodes.map((n) => n.id)
+        .sort(),
+    ).toEqual([left, right].sort());
+  });
+  it('only merges cards that have something to say and are not waiting or streaming', async () => {
+    const s = store.useStore.getState();
+    const boardId = board().id;
+    const empty = s.addNode('chat', { x: 0, y: 0 });
+    select();
+    const answered = s.sendComposerMessage(boardId, null, 'Question', { x: 600, y: 0 })!;
+    await settled();
+    const note = s.addNode('note', { x: 0, y: 600 });
+    select(empty, answered);
+    // An empty card keeps the explicit-destination rule: no broadcast, no merge.
+    expect(composerTarget(board()).kind).toBe('choose');
+    select(note, answered);
+    expect(composerTarget(board()).kind).toBe('choose'); // blank note
+    s.updateNode(note, { note: 'Constraints' });
+    select(note, answered);
+    expect(composerTarget(board()).kind).toBe('merge');
+    expect(composerTarget(board(), { [answered]: true }).kind).toBe('choose');
+    s.updateNode(answered, {
+      messages: board()
+        .nodes.find((n) => n.id === answered)!
+        .data.messages.slice(0, 1),
+    });
+    select(note, answered);
+    expect(composerTarget(board()).kind).toBe('choose'); // unanswered question
+  });
   it('rejects stale, ambiguous, streaming and invalid model changes without rerouting', () => {
     const s = store.useStore.getState();
     const first = s.addNode('chat', { x: 0, y: 0 });
@@ -755,7 +820,16 @@ describe('node operations and undo', () => {
       expect.objectContaining({ source: first, target: child }),
       expect.objectContaining({ source: second, target: child }),
     ]);
-    expect(merged.position.x).toBeGreaterThan(780);
+    // The shared child sits below both parents, centred between them.
+    const parentBoxes = [first, second].map((id) => board().nodes.find((n) => n.id === id)!);
+    const lowest = Math.max(
+      ...parentBoxes.map((n) => n.position.y + (Number(n.style?.height) || 380)),
+    );
+    expect(merged.position.y).toBeGreaterThan(lowest);
+    const middle =
+      parentBoxes.reduce((sum, n) => sum + n.position.x + (Number(n.style?.width) || 340) / 2, 0) /
+      2;
+    expect(merged.position.x + 170).toBeCloseTo(middle, 0);
     expect(
       contextFor(child, board().nodes, board().edges).map((message) => message.content),
     ).toEqual(['Shared ancestor', 'First parent', 'Second parent']);

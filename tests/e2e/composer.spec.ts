@@ -347,3 +347,41 @@ test('a follow-up from an answered card branches into a new linked card', async 
   await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
   await expect(page.locator('.react-flow__edge')).toHaveCount(0);
 });
+
+test('two answered cards merge and ask in one send, with a labelled selection bar', async ({
+  page,
+}) => {
+  const calls = await setup(page);
+  const input = page.getByRole('textbox', { name: 'Message', exact: true });
+  const destination = page.getByLabel('Message destination', { exact: true });
+  for (const id of ['alpha', 'beta']) {
+    await destination.selectOption(id);
+    await input.fill(`Question for ${id}`);
+    await input.press('Enter');
+    await expect(page.locator(`[data-id="${id}"] .message.assistant`)).toBeVisible();
+  }
+  await page.locator('[data-id="alpha"] .message.assistant').click();
+  await page.locator('[data-id="beta"] .message.assistant').click({ modifiers: ['Shift'] });
+  const bar = page.getByRole('toolbar', { name: 'Selection actions' });
+  await expect(bar.getByRole('button', { name: 'Merge', exact: true })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Delete 2 cards', exact: true })).toBeVisible();
+  // The token island stays a compact pill so it never covers the cards being merged.
+  await expect(page.locator('.token-island')).toHaveAttribute('data-collapsed', 'true');
+  await expect(page.getByText('Merging 2 cards', { exact: true })).toBeVisible();
+  await expect(input).toBeEnabled();
+  await input.fill('Compare both answers');
+  await input.press('Enter');
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+  expect(calls.at(-1)!.messages.map((m) => m.content)).toEqual([
+    'Question for alpha',
+    'Composer test reply',
+    'Question for beta',
+    'Composer test reply',
+    'Compare both answers',
+  ]);
+  await expect(page.locator('.message.user', { hasText: 'Compare both answers' })).toBeVisible();
+  await command(page, 'Undo');
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(2);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(0);
+});

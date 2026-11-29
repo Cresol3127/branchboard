@@ -6,6 +6,14 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Merge-and-ask: with two answered cards (or a note and a card) selected, the message bar
+  shows **Merging 2 cards** and one send creates the shared card below them and asks there.
+- Labelled selection bar (Merge, Delete) under multi-card selections; the token island now
+  always starts as a compact pill.
+- No more view jumps: new cards pan into view only when needed and never change the zoom.
+- Trees grow downward: follow-ups sit below their card, siblings fan out to the right and
+  merged cards sit below both parents.
+
 - One question per card: with an answered card selected, the message bar shows
   **Branching from** and sending creates a linked child card instead of appending a turn.
   Unanswered cards must be regenerated before branching.
