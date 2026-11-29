@@ -4,6 +4,16 @@ Notable changes, newest first. See the [release catalog](releases/README.md) for
 artifacts, provenance and verification. Early entries were reconstructed from preserved
 sources; original v1.1–v1.5 release dates are unknown.
 
+## Unreleased
+
+- One question per card: with an answered card selected, the message bar shows
+  **Branching from** and sending creates a linked child card instead of appending a turn.
+  Unanswered cards must be regenerated before branching.
+- Connections are now aimed centre to centre, drawn only between the two card borders.
+- Motion coverage: board crossfade, connection fade-in, message entrance, streaming outline
+  and placeholder pulse, card hover lift, toast, composer and token-island transitions.
+- Material 3 design pass, DNS-rebinding protection and the MIT `LICENSE.md` (see git log).
+
 ## 1.11.0 — 2026-10-30
 
 - Added comprehensive Product Requirements Document (`PRD.md`) with algorithmic flowcharts.

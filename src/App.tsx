@@ -59,6 +59,7 @@ import { currentBoard, saveWorkspace, useStore, workspaceBackup } from './store'
 import { CanvasNode } from './components/Nodes';
 import { MessageBar } from './components/MessageBar';
 import { TokenComparison } from './components/TokenComparison';
+import { edgeTypes } from './components/CenterEdge';
 import { useModelDiscovery } from './components/useModelDiscovery';
 import { Help, ModelsPanel, SettingsPanel } from './components/Settings';
 import { useCanvasLayout } from './components/useCanvasLayout';
@@ -80,7 +81,14 @@ import { folderPath, folderSubtree } from './organization';
 
 const nodeTypes = { chat: CanvasNode, note: CanvasNode, group: CanvasNode };
 type Theme = 'light' | 'dark' | 'system';
-type Action = { label: string; run: () => void; category?: string; available?: boolean };
+type Action = {
+  label: string;
+  /** Stable React key when labels can repeat (e.g. two cards with the same title). */
+  key?: string;
+  run: () => void;
+  category?: string;
+  available?: boolean;
+};
 
 function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -588,11 +596,13 @@ function Workspace() {
       .filter((b) => b.id !== board.id)
       .map((b) => ({
         label: `Switch canvas: ${b.name}`,
+        key: `board:${b.id}`,
         run: () => state.switchBoard(b.id),
         category: 'Canvas',
       })),
     ...board.nodes.map((n) => ({
       label: `Find node: ${nodeLabel(n)}`,
+      key: `node:${n.id}`,
       category: 'Node',
       run: () => {
         state.nodesChange(
@@ -979,6 +989,8 @@ function Workspace() {
                 const family = edgeFamilies.get(edge.id) || 'sage';
                 return {
                   ...edge,
+                  // Render-only: stored edges and backups keep their original schema.
+                  type: 'center',
                   className: [
                     `family-${family}`,
                     related.has(edge.source) && related.has(edge.target) ? 'related-edge' : '',
@@ -994,6 +1006,7 @@ function Workspace() {
                 };
               })}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={state.nodesChange}
               onEdgesChange={state.edgesChange}
               nodesConnectable={false}
@@ -1373,7 +1386,7 @@ function Workspace() {
             <div className="command-results" id="command-results" role="listbox">
               {filtered.map((action, i) => (
                 <button
-                  key={action.label}
+                  key={action.key ?? action.label}
                   id={`command-${i}`}
                   role="option"
                   aria-label={action.label}

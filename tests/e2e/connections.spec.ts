@@ -3,7 +3,7 @@ import { clickEdge } from './helpers';
 
 test.use({ viewport: { width: 1440, height: 960 } });
 
-test('automatic connections use one hidden center origin and family-colored edges', async ({
+test('automatic connections run centre to centre between card borders with family colors', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -61,17 +61,45 @@ test('automatic connections use one hidden center origin and family-colored edge
       y: anchors[0].card.y + anchors[0].card.height / 2,
     };
     expect(anchors).toHaveLength(2);
+    // Both hidden anchors sit at the card's exact centre.
     for (const anchor of anchors) {
-      if (anchor.type === 'source') {
-        expect(anchor.x).toBeCloseTo(center.x, 0);
-        expect(anchor.y).toBeCloseTo(center.y, 0);
-      } else {
-        // The hidden target stays on the facing edge so the arrowhead remains visible.
-        expect(Math.abs(anchor.x - anchor.card.x)).toBeLessThanOrEqual(2);
-        expect(anchor.y).toBeCloseTo(center.y, 0);
-      }
+      expect(anchor.x).toBeCloseTo(center.x, 0);
+      expect(anchor.y).toBeCloseTo(center.y, 0);
     }
   }
+
+  // The drawn path lies on the line joining both centres and starts and ends on the borders.
+  const cards = await page.locator('.react-flow__node').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }),
+  );
+  const ends = await edge.locator('.react-flow__edge-path').evaluate((path) => {
+    const p = path as SVGPathElement;
+    const matrix = p.getScreenCTM()!;
+    const at = (length: number) => {
+      const point = p.getPointAtLength(length).matrixTransform(matrix);
+      return { x: point.x, y: point.y };
+    };
+    return [at(0), at(p.getTotalLength())];
+  });
+  const onBorder = (point: { x: number; y: number }) =>
+    cards.some(
+      (c) =>
+        point.x >= c.x - 2 &&
+        point.x <= c.x + c.width + 2 &&
+        point.y >= c.y - 2 &&
+        point.y <= c.y + c.height + 2 &&
+        Math.min(
+          Math.abs(point.x - c.x),
+          Math.abs(point.x - c.x - c.width),
+          Math.abs(point.y - c.y),
+          Math.abs(point.y - c.y - c.height),
+        ) <= 2,
+    );
+  expect(onBorder(ends[0])).toBe(true);
+  expect(onBorder(ends[1])).toBe(true);
 
   await clickEdge(page, edge);
   await expect(page.getByRole('region', { name: 'Connection context' })).toBeVisible();

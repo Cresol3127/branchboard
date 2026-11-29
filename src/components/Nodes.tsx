@@ -47,7 +47,7 @@ function Anchors() {
         className="node-target-anchor"
         isConnectable={false}
         style={{
-          left: 0,
+          left: '50%',
           top: '50%',
           transform: 'translate(-50%, -50%)',
         }}
@@ -154,7 +154,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       ref={rootRef}
       aria-label={nodeLabel({ type, data })}
       // React Flow's nokey exempts card gestures from its Shift-rectangle capture handler.
-      className={`board-node nokey ${type}-node ${expanded ? 'expanded' : ''} color-${data.color}`}
+      className={`board-node nokey ${type}-node ${expanded ? 'expanded' : ''} ${streaming ? 'streaming' : ''} color-${data.color}`}
       onPointerDownCapture={(e) => {
         // Mouse drags work on content; touch gestures inside scroll regions remain native scrolling.
         const region = (e.target as HTMLElement).closest('.messages, .note-body');
@@ -246,7 +246,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                       key={m.id}
                       data-message-id={m.id}
                       tabIndex={-1}
-                      className={`message ${m.role} ${state.historyTarget?.boardId === board.id && state.historyTarget.nodeId === id && state.historyTarget.messageId === m.id ? 'search-match' : ''}`}
+                      className={`message ${m.role} ${streaming && !m.content ? 'pending' : ''} ${state.historyTarget?.boardId === board.id && state.historyTarget.nodeId === id && state.historyTarget.messageId === m.id ? 'search-match' : ''}`}
                     >
                       <div className="message-heading">
                         <span className="message-label">

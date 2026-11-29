@@ -318,3 +318,32 @@ test('streaming stop follows the chosen destination across board switches and pr
     release();
   }
 });
+
+test('a follow-up from an answered card branches into a new linked card', async ({ page }) => {
+  const calls = await setup(page);
+  const input = page.getByRole('textbox', { name: 'Message', exact: true });
+  await input.fill('First question');
+  await input.press('Enter');
+  await expect(page.locator('.message.assistant')).toContainText('Composer test reply');
+  // The answered card stays selected, so the bar now offers a branch, not a second turn.
+  const bar = page.getByRole('region', { name: 'Message bar' });
+  await expect(bar.getByText('Branching from', { exact: true })).toBeVisible();
+  await expect(input).toHaveAttribute('placeholder', 'Take this branch somewhere new…');
+  await input.fill('Follow-up');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(4);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1);
+  await expect(page.locator('.react-flow__node-chat .message.user')).toHaveText([
+    /First question/,
+    /Follow-up/,
+  ]);
+  expect(calls.at(-1)!.messages.map((m) => m.content)).toEqual([
+    'First question',
+    'Composer test reply',
+    'Follow-up',
+  ]);
+  await expect(page.locator('.message.assistant')).toHaveCount(2);
+  await command(page, 'Undo');
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(0);
+});

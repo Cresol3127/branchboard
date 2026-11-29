@@ -148,6 +148,130 @@ button:not(:disabled):active {
     scale: 0.96;
   }
 }
+/* --- Coverage pass: everything that appears, streams or changes state animates. ---
+   Only opacity, colour and the standalone `translate` property animate here, so graph
+   coordinates, card sizing and pointer targets are never moved by motion. */
+
+/* Canvas: switching boards crossfades; connections fade in as they are created. */
+.flow-viewport > .react-flow {
+  animation: motion-fade-in var(--motion-effects-slow) var(--ease-effects-slow);
+}
+.react-flow__edge {
+  animation: motion-fade-in var(--motion-effects-slow) var(--ease-effects-slow);
+}
+.react-flow__edge-path {
+  transition:
+    stroke var(--motion-effects-fast) var(--ease-effects-fast),
+    stroke-width var(--motion-effects-fast) var(--ease-effects-fast),
+    opacity var(--motion-effects-fast) var(--ease-effects-fast),
+    filter var(--motion-effects-default) var(--ease-effects-default);
+}
+
+/* Cards: a calm hover lift, and a breathing outline while a reply streams in. */
+.react-flow__node:not(.selected) > .board-node:hover {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 2px 8px rgb(0 0 0 / 0.06);
+}
+.board-node.streaming::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1.5px solid var(--primary);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: motion-stream-outline 1.6s var(--ease-effects-slow) infinite alternate;
+}
+.board-node .messages,
+.board-node .note-preview {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+
+/* Messages rise into place; the waiting placeholder pulses until tokens arrive. */
+.message {
+  animation:
+    motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
+    motion-rise var(--motion-spatial-default) var(--ease-spatial-default);
+}
+.message.pending .markdown {
+  animation: motion-pulse 1.2s var(--ease-effects-slow) infinite alternate;
+}
+.error[role='alert'],
+.composer-error {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+
+/* Composer: focus glow, and the branching label slides in when a used card is chosen. */
+.message-bar {
+  transition:
+    border-color var(--motion-effects-default) var(--ease-effects-default),
+    box-shadow var(--motion-effects-default) var(--ease-effects-default);
+}
+.composer-branching {
+  animation:
+    motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
+    motion-slide-in var(--motion-spatial-fast) var(--ease-spatial-fast);
+}
+#composer-status.composer-status-visible {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+
+/* Feedback and lists. */
+.toast {
+  animation:
+    motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
+    motion-drop-in var(--motion-spatial-fast) var(--ease-spatial-fast);
+}
+.board-row {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+.token-island:not(.token-island-collapsed)
+  :is(.token-island-pinned-top, .token-island-scroll, footer) {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+.token-island {
+  transition:
+    border-radius var(--motion-effects-default) var(--ease-effects-default),
+    box-shadow var(--motion-effects-default) var(--ease-effects-default),
+    background-color var(--motion-effects-default) var(--ease-effects-default);
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-rise {
+  from {
+    translate: 0 6px;
+  }
+}
+@keyframes motion-slide-in {
+  from {
+    translate: -6px 0;
+  }
+}
+@keyframes motion-drop-in {
+  from {
+    translate: 0 -8px;
+  }
+}
+@keyframes motion-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes motion-stream-outline {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

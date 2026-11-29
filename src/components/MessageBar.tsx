@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { XYPosition } from '@xyflow/react';
-import { ArrowUp, MessageCircle, Square } from 'lucide-react';
-import { composerTarget, draftKey } from '../composer';
+import { ArrowUp, GitBranch, MessageCircle, Square } from 'lucide-react';
+import { awaitsReply, composerTarget, draftKey, isUsedConversation } from '../composer';
 import { contextFor, estimateTokens } from '../graph';
 import { currentBoard, useStore } from '../store';
 import { nodeLabel } from '../nodeLabel';
@@ -23,10 +23,16 @@ export function MessageBar({
   const draft = ambiguous ? '' : state.composerDrafts[draftKey(board.id, node?.id || null)] || '';
   const streaming = Boolean(node && state.streaming[node.id]);
   const activeCount = board.nodes.filter((n) => state.streaming[n.id]).length;
+  // A used card never takes a second question: the message becomes a branch from it.
+  const branching = Boolean(node && isUsedConversation(node));
+  const unanswered = Boolean(node && branching && !streaming && awaitsReply(node));
   const selection =
-    node?.data || state.composerModels[board.id] || state.modelPreferences.recent[0];
+    (branching && state.branchModels[draftKey(board.id, node!.id)]) ||
+    node?.data ||
+    state.composerModels[board.id] ||
+    state.modelPreferences.recent[0];
   const provider = state.providers.find((p) => p.id === (selection?.provider || 'openai'));
-  const limit = node?.data.contextTokenLimit;
+  const limit = branching ? undefined : node?.data.contextTokenLimit;
   const messages = node && limit ? contextFor(node.id, board.nodes, board.edges) : [];
   if (draft.trim()) messages.push({ id: 'draft', role: 'user', content: draft.trim() });
   const tokens = estimateTokens(messages);
@@ -67,13 +73,20 @@ export function MessageBar({
       draft,
       positionForConversation(),
     );
-    if (id && !node) onCreate(id);
+    if (id && id !== node?.id) onCreate(id);
   };
   return (
     <section ref={bar} className="message-bar" aria-label="Message bar">
       <div className="message-bar-inner">
-        <div className="composer-routing">
-          <MessageCircle size={15} aria-hidden="true" />
+        <div className="composer-routing" data-branching={branching}>
+          {branching ? (
+            <span key="branching" className="composer-branching">
+              <GitBranch size={15} aria-hidden="true" />
+              Branching from
+            </span>
+          ) : (
+            <MessageCircle key="message" size={15} aria-hidden="true" />
+          )}
           <label className="sr-only" htmlFor="message-destination">
             Send to
           </label>
@@ -135,7 +148,9 @@ export function MessageBar({
             placeholder={
               ambiguous
                 ? 'Choose a destination above to write a message.'
-                : 'Ask anything or explore an idea...'
+                : branching
+                  ? 'Take this branch somewhere new…'
+                  : 'Ask anything or explore an idea...'
             }
             value={draft}
             maxLength={100_000}
@@ -166,7 +181,7 @@ export function MessageBar({
               key="send"
               label="Send message"
               type="submit"
-              disabled={ambiguous || !draft.trim() || overBudget}
+              disabled={ambiguous || !draft.trim() || overBudget || unanswered}
             >
               <ArrowUp size={18} />
             </IconButton>
@@ -174,7 +189,11 @@ export function MessageBar({
         </form>
         <span
           id="composer-status"
-          className={ambiguous || overBudget || streaming ? 'composer-status-visible' : 'sr-only'}
+          className={
+            ambiguous || overBudget || streaming || unanswered || branching
+              ? 'composer-status-visible'
+              : 'sr-only'
+          }
           aria-live="polite"
         >
           {ambiguous
@@ -183,11 +202,15 @@ export function MessageBar({
               ? 'An old input limit blocks this message. Your draft is kept.'
               : streaming
                 ? 'Generating… Draft your next message or stop.'
-                : !provider?.configured
-                  ? 'Provider setup required. Your draft will be kept.'
-                  : !node
-                    ? 'Creates a separate chat · no inherited context'
-                    : 'Enter to send · Shift+Enter for a new line'}
+                : unanswered
+                  ? 'This card’s question has no answer yet. Regenerate it on the card first.'
+                  : !provider?.configured
+                    ? 'Provider setup required. Your draft will be kept.'
+                    : !node
+                      ? 'Creates a separate chat · no inherited context'
+                      : branching
+                        ? 'Sends to a new card that inherits this conversation'
+                        : 'Enter to send · Shift+Enter for a new line'}
         </span>
         {node && overBudget && (
           <button
