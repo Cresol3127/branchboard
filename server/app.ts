@@ -11,8 +11,29 @@ import {
   type ProviderOptions,
 } from './providers';
 
-export function createApp(options: ProviderOptions & { catalog?: CatalogOptions } = {}) {
+/** Hostnames that always resolve to this machine. Anything else may be DNS rebinding. */
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+function hostnameOf(host: string | undefined) {
+  if (!host) return undefined;
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+export function createApp(
+  options: ProviderOptions & { catalog?: CatalogOptions; allowedHosts?: string[] } = {},
+) {
   const app = express();
+  const allowedHosts = new Set([
+    ...loopbackHosts,
+    ...(options.allowedHosts ?? []).map((host) => host.trim().toLowerCase()).filter(Boolean),
+  ]);
+  const isAllowedHost = (host: string | undefined) => {
+    const name = hostnameOf(host);
+    return Boolean(name && (allowedHosts.has(name) || name.endsWith('.localhost')));
+  };
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
   // This is a single-user local server. Never send credentials to the browser.
@@ -20,6 +41,14 @@ export function createApp(options: ProviderOptions & { catalog?: CatalogOptions 
   const catalog = publicModelCatalog(options.catalog);
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
+    // An Origin that matches Host proves nothing under DNS rebinding (attacker.example can
+    // resolve to 127.0.0.1), so the Host itself must name this machine.
+    if (!isAllowedHost(req.get('host'))) {
+      res.status(403).json({
+        error: 'Requests must use localhost. Add other hostnames to BRANCHBOARD_ALLOWED_HOSTS.',
+      });
+      return;
+    }
     const origin = req.get('origin');
     if (origin && new URL(origin).host !== req.get('host')) {
       res.status(403).json({ error: 'Cross-origin requests are not allowed.' });
