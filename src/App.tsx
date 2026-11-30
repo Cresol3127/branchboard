@@ -23,6 +23,7 @@ import {
   FolderOpen,
   GitBranch,
   GitMerge,
+  MessageCircle,
   Trash2,
   Grid2X2,
   ImageDown,
@@ -58,7 +59,7 @@ import { WorkspacePanelHost } from './components/WorkspacePanelHost';
 import { CanvasListItem } from './components/CanvasListItem';
 import { CanvasActionsMenu } from './components/CanvasActionsMenu';
 import { MessageHistory } from './components/MessageHistory';
-import { currentBoard, saveWorkspace, useStore, workspaceBackup } from './store';
+import { CHAT_HEIGHT, currentBoard, saveWorkspace, useStore, workspaceBackup } from './store';
 import { CanvasNode } from './components/Nodes';
 import { MessageBar } from './components/MessageBar';
 import { TokenComparison } from './components/TokenComparison';
@@ -74,7 +75,7 @@ import { motion } from './motion';
 import { applyAppearance, useAppearance } from './appearance';
 import type { BoardNode } from './types';
 import type { SearchResult } from './search';
-import { HistorySearch } from './components/HistorySearch';
+import { Launcher, type LauncherScope } from './components/Launcher';
 import { Backups } from './components/Backups';
 import { Annotations } from './components/Annotations';
 import { annotationBounds } from './annotations';
@@ -118,9 +119,8 @@ function Workspace() {
   const canUndo = Boolean(state.past.length) && !generating;
   const canRedo = Boolean(state.future.length) && !generating;
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
-  const [palette, setPalette] = useState(false),
-    [query, setQuery] = useState(''),
-    [active, setActive] = useState(0);
+  // One launcher for commands, navigation and saved-content search (null when closed).
+  const [launcher, setLauncher] = useState<LauncherScope | null>(null);
   const [help, setHelp] = useState(false),
     [grid, setGrid] = useState(false),
     [minimap, setMinimap] = useState(false);
@@ -130,8 +130,6 @@ function Workspace() {
   const [canvasMenu, setCanvasMenu] = useState<{ boardId: string; x: number; y: number } | null>(
     null,
   );
-  const [historySearch, setHistorySearch] = useState(false);
-  const [historyQuery, setHistoryQuery] = useState('');
   const [backups, setBackups] = useState(false);
   const [conversationImport, setConversationImport] = useState(false);
   const [library, setLibrary] = useState<'projects' | 'templates' | null>(null);
@@ -258,7 +256,7 @@ function Workspace() {
         x = Math.min(x, p.x);
         y = Math.min(y, p.y);
         right = Math.max(right, p.x + (Number(n.style?.width) || 340));
-        bottom = Math.max(bottom, p.y + (Number(n.style?.height) || 380));
+        bottom = Math.max(bottom, p.y + (Number(n.style?.height) || CHAT_HEIGHT));
       }
       const rect = canvas.current!.getBoundingClientRect();
       void flow
@@ -333,8 +331,10 @@ function Workspace() {
           if (cancelled || !node || !pane) return;
           const { x, y, zoom } = flow.getViewport();
           const padding = fitPadding();
-          const width = (node.measured.width ?? (Number(node.style?.width) || 340)) * zoom;
-          const height = (node.measured.height ?? (Number(node.style?.height) || 380)) * zoom;
+          // A new card can grow to its declared size once content arrives: reveal that size.
+          const width = Math.max(node.measured.width ?? 0, Number(node.style?.width) || 340) * zoom;
+          const height =
+            Math.max(node.measured.height ?? 0, Number(node.style?.height) || CHAT_HEIGHT) * zoom;
           const left = node.internals.positionAbsolute.x * zoom + x;
           const top = node.internals.positionAbsolute.y * zoom + y;
           const area = {
@@ -352,10 +352,13 @@ function Workspace() {
           const dx = shift(left, width, area.left, area.right);
           const dy = shift(top, height, area.top, area.bottom);
           if (!dx && !dy) return;
-          void flow.setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250 }).then(() => {
-            if (useStore.getState().currentId === board.id)
-              useStore.getState().setViewport(flow.getViewport());
-          });
+          // Linear interpolation pans straight; the default 'smooth' fly-to dips the zoom mid-pan.
+          void flow
+            .setViewport({ x: x + dx, y: y + dy, zoom }, { duration: 250, interpolate: 'linear' })
+            .then(() => {
+              if (useStore.getState().currentId === board.id)
+                useStore.getState().setViewport(flow.getViewport());
+            });
         }),
       );
       return () => {
@@ -396,7 +399,7 @@ function Workspace() {
     };
   }, [board.id, flow, fitPadding, historyTarget, nodesInitialized]);
   const openSearchResult = (result: SearchResult) => {
-    setHistorySearch(false);
+    setLauncher(null);
     if (state.currentId !== result.boardId) state.switchBoard(result.boardId);
     const target = currentBoard(useStore.getState());
     useStore
@@ -421,7 +424,7 @@ function Workspace() {
       x: rect.x + rect.width / 2,
       y: rect.y + rect.height / 2,
     });
-    const height = type === 'note' ? 260 : 380;
+    const height = type === 'note' ? 260 : CHAT_HEIGHT;
     const position = point || { x: center.x - 170, y: center.y - height / 2 };
     {
       // Place beside existing content, never on top of it.
@@ -432,7 +435,7 @@ function Workspace() {
           return (
             position.x < p.x + Number(n.style?.width || 340) + 32 &&
             position.x + 340 + 32 > p.x &&
-            position.y < p.y + Number(n.style?.height || 380) + 32 &&
+            position.y < p.y + Number(n.style?.height || CHAT_HEIGHT) + 32 &&
             position.y + height + 32 > p.y
           );
         })
@@ -488,6 +491,26 @@ function Workspace() {
     download('branchboard-workspace.json', content, 'application/json');
   };
 
+  // Snackbars centre on the canvas (like the composer), not on the whole window.
+  useLayoutEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const publish = () => {
+      const rect = el.getBoundingClientRect();
+      document.documentElement.style.setProperty(
+        '--canvas-center-x',
+        `${Math.round(rect.left + rect.width / 2)}px`,
+      );
+    };
+    const observer = new ResizeObserver(publish);
+    observer.observe(el);
+    window.addEventListener('resize', publish);
+    publish();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', publish);
+    };
+  }, []);
   useLayoutEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
@@ -575,11 +598,8 @@ function Workspace() {
     },
     {
       label: 'Search saved content',
-      run: () =>
-        openPanel('history', () => {
-          setHistoryQuery('');
-          setHistorySearch(true);
-        }),
+      // Reopens the launcher scoped to saved messages and notes.
+      run: () => setLauncher('content'),
     },
     { label: 'Focus message composer', run: focusComposer },
     {
@@ -678,19 +698,9 @@ function Workspace() {
       },
     })),
   ];
-  const filtered = actions.filter(
-    (a) => a.available !== false && a.label.toLowerCase().includes(query.toLowerCase()),
-  );
-  useEffect(() => {
-    document.getElementById(`command-${active}`)?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
-  const openPalette = () => {
-    setQuery('');
-    setActive(0);
-    setPalette(true);
-  };
+  const openPalette = () => setLauncher('all');
   const execute = (action: Action) => {
-    setPalette(false);
+    setLauncher(null);
     // Execute on the logical action, never after another input or an exit frame.
     action.run();
   };
@@ -1104,7 +1114,7 @@ function Workspace() {
                     const position = absolutePosition(source, current.nodes);
                     const point = flow.flowToScreenPosition({
                       x: position.x + (Number(source.style?.width) || 340),
-                      y: position.y + (Number(source.style?.height) || 380) / 2,
+                      y: position.y + (Number(source.style?.height) || CHAT_HEIGHT) / 2,
                     });
                     if (Math.hypot(pointer.clientX - point.x, pointer.clientY - point.y) <= 35) {
                       state.branchOnDrop(source.id, node.id, dragStart.current!);
@@ -1183,11 +1193,6 @@ function Workspace() {
                 Minimap paused in this short viewport.
               </span>
             )}
-            {!board.nodes.length && (
-              <span className="canvas-hint">
-                Start a conversation, or expand the tools to add a note.
-              </span>
-            )}
             <div className="view-controls">
               {canUndo && (
                 <IconButton label="Undo" onClick={state.undo}>
@@ -1262,6 +1267,41 @@ function Workspace() {
               )}
             </div>
           </div>
+          {!board.nodes.length && !board.annotations?.items.length && (
+            <section className="canvas-greeting" aria-label="Get started">
+              <h2>
+                <span className="ai-text">Hello.</span> Where should your ideas branch?
+              </h2>
+              <p>
+                Ask below to start a card. Every answer can branch, be compared, or merge with
+                another.
+              </p>
+              <div className="greeting-chips">
+                <button type="button" onClick={focusComposer}>
+                  <MessageCircle size={18} aria-hidden="true" />
+                  Ask a question
+                </button>
+                <button type="button" onClick={() => add('note')}>
+                  <StickyNote size={18} aria-hidden="true" />
+                  Write a note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => actions.find((a) => a.label === 'Canvas templates')?.run()}
+                >
+                  <Blocks size={18} aria-hidden="true" />
+                  Start from a template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => actions.find((a) => a.label === 'Import conversations')?.run()}
+                >
+                  <ArrowUpFromLine size={18} aria-hidden="true" />
+                  Import conversations
+                </button>
+              </div>
+            </section>
+          )}
           <MessageBar
             positionForConversation={() => positionFor('chat')}
             onCreate={(id) =>
@@ -1411,88 +1451,15 @@ function Workspace() {
       </Presence>
       <Presence>{help && <Help onClose={() => setHelp(false)} />}</Presence>
       <Presence>
-        {historySearch && (
-          <HistorySearch
-            initialQuery={historyQuery}
-            onClose={() => setHistorySearch(false)}
-            onSelect={openSearchResult}
+        {launcher && (
+          <Launcher
+            key={launcher}
+            actions={actions}
+            initialScope={launcher}
+            onRun={execute}
+            onOpenResult={openSearchResult}
+            onClose={() => setLauncher(null)}
           />
-        )}
-      </Presence>
-      <Presence>
-        {palette && (
-          <Modal
-            kind="search"
-            title="Command palette"
-            transient
-            placement="top"
-            onClose={() => setPalette(false)}
-            className="command-palette"
-          >
-            <div className="palette-search">
-              <Search size={20} />
-              <input
-                data-autofocus
-                role="combobox"
-                aria-label="Search commands and nodes"
-                aria-expanded="true"
-                aria-controls="command-results"
-                aria-activedescendant={filtered[active] ? `command-${active}` : undefined}
-                placeholder="What would you like to do?"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActive(0);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    setActive((i) => Math.min(i + 1, filtered.length - 1));
-                  }
-                  if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    setActive((i) => Math.max(i - 1, 0));
-                  }
-                  if (e.key === 'Enter' && filtered[active]) {
-                    e.preventDefault();
-                    execute(filtered[active]);
-                  }
-                }}
-              />
-            </div>
-            <button
-              className="palette-history"
-              onClick={() => {
-                setHistoryQuery(query);
-                setPalette(false);
-                openPanel('history', () => setHistorySearch(true));
-              }}
-            >
-              <Search size={15} />
-              <span>Search saved messages & notes{query ? ` for “${query}”` : ''}</span>
-            </button>
-            <div className="command-results" id="command-results" role="listbox">
-              {filtered.map((action, i) => (
-                <button
-                  key={action.key ?? action.label}
-                  id={`command-${i}`}
-                  role="option"
-                  aria-label={action.label}
-                  aria-selected={active === i}
-                  onClick={() => execute(action)}
-                  onPointerMove={() => setActive(i)}
-                >
-                  <span>{action.label}</span>
-                  <span>{action.category || 'Command'}</span>
-                </button>
-              ))}
-              {!filtered.length && <p>No matching commands or nodes.</p>}
-            </div>
-            <div className="palette-footer">
-              ↑ ↓ to navigate<span>↵ to select</span>
-              <span>esc to close</span>
-            </div>
-          </Modal>
         )}
       </Presence>
       <Presence duration={motion.spatial.fast.duration}>

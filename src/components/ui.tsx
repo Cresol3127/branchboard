@@ -119,7 +119,7 @@ export function Modal({
   className?: string;
   kind?: PanelKind;
   transient?: boolean;
-  placement?: 'center' | 'top';
+  placement?: 'center' | 'top' | 'bottom';
 }) {
   const id = useId();
   const present = useIsPresent();

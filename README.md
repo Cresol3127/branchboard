@@ -68,6 +68,10 @@ charges; model tests do not send board content.
   keys to resize. Additional panels float; use the snap menu or drag a panel to a screen
   edge to arrange it beside the canvas.
 
+Press **Ctrl/⌘ K** (or click **Search**) to open the launcher: one list for actions, canvases,
+cards and saved messages and notes. Start with `>` to show only commands; use ↑ ↓, Tab or
+Ctrl+J/K to move and Enter to run.
+
 Right-click a canvas in the sidebar to favorite, move, or delete it. Keyboard users can press
 **Shift+F10**; touch users can long-press. Deletion requires confirmation.
 
@@ -116,6 +120,5 @@ Thanks for building this together.
 ## LICENSE
 
 This project has been licensed under MIT. For more details, see [`LICENSE`](LICENSE.md).
-
 
 **AI Usage Disclosure:** AI assisted with the coding; the project idea and it's direction are of the team's original work.

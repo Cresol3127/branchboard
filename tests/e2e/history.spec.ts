@@ -108,9 +108,11 @@ test('edits saved turns, cancels safely, supports undo and persists without AI r
   await expect(page.locator('[data-message-id="answer"]')).toContainText('Original answer.');
   // Searching the current board must not clear the edit's undo snapshot.
   await command(page, 'Search saved content');
-  const search = page.getByRole('region', { name: 'Search saved content', exact: true });
-  await search.getByRole('searchbox').fill('Edited **orchids**');
-  await search.locator('.history-search-results button').click();
+  const search = page.getByRole('region', { name: 'Command palette', exact: true });
+  await search
+    .getByRole('combobox', { name: 'Search commands and nodes' })
+    .fill('Edited **orchids**');
+  await search.locator('.launcher-item').click();
   await expect(question).toBeFocused();
   await command(page, 'Undo');
   await expect(question).toContainText('Original question');
@@ -155,15 +157,13 @@ test('searches across boards and opens a collapsed conversation at the matching 
 }) => {
   await historyWorkspace(page, true);
   await command(page, 'Search saved content');
-  const dialog = page.getByRole('region', { name: 'Search saved content', exact: true });
-  const input = dialog.getByRole('searchbox');
+  const dialog = page.getByRole('region', { name: 'Command palette', exact: true });
+  const input = dialog.getByRole('combobox', { name: 'Search commands and nodes' });
   await input.fill('impossible phrase');
   await expect(dialog.getByRole('status')).toHaveText('No matching saved content.');
   await input.fill('HIDDEN NEEDLE');
   await expect(dialog.getByRole('status')).toHaveText('1 match.');
-  await expect(dialog.locator('.history-search-results')).toContainText(
-    'History board · assistant',
-  );
+  await expect(dialog.locator('.launcher-results')).toContainText('History board · assistant');
   await input.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
@@ -176,8 +176,10 @@ test('searches across boards and opens a collapsed conversation at the matching 
     await page.locator('.react-flow__node-chat .messages').evaluate((el) => el.scrollTop),
   ).toBeGreaterThan(500);
   await command(page, 'Search saved content');
-  await dialog.getByRole('searchbox').fill('careful watering');
-  await dialog.locator('.history-search-results button').click();
+  await dialog
+    .getByRole('combobox', { name: 'Search commands and nodes' })
+    .fill('careful watering');
+  await dialog.locator('.launcher-item').click();
   await expect(page.getByRole('textbox', { name: 'Canvas name' })).toHaveValue('Notes board');
   await expect(page.getByRole('textbox', { name: 'Note content', exact: true })).toHaveValue(
     'ORCHIDS need careful watering.',
@@ -207,9 +209,9 @@ test('history controls and search dialogs fit a mobile viewport', async ({ page 
   await dialog.getByRole('textbox').fill('Mobile edit');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await command(page, 'Search saved content');
-  dialog = page.getByRole('region', { name: 'Search saved content', exact: true });
-  await dialog.getByRole('searchbox').fill('Mobile edit');
-  await expect(dialog.locator('.history-search-results button')).toContainText('Mobile edit');
+  dialog = page.getByRole('region', { name: 'Command palette', exact: true });
+  await dialog.getByRole('combobox', { name: 'Search commands and nodes' }).fill('Mobile edit');
+  await expect(dialog.locator('.launcher-item')).toContainText('Mobile edit');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 

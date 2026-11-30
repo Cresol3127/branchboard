@@ -1,11 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/google-sans-flex/wght.css';
 import '@fontsource-variable/roboto/wght.css';
 import '@xyflow/react/dist/style.css';
 import './styles.css';
 import './material.css';
 import './workspace.css';
 import './motion.css';
+import './launcher.css';
 import App from './App';
 import { applyAppearance } from './appearance';
 import { installMotionTokens } from './motion';

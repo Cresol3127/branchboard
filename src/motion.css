@@ -4,12 +4,17 @@
   transition: width var(--motion-spatial-default) var(--ease-spatial-default);
 }
 .message-tools {
+  gap: 2px;
   transition: opacity var(--motion-effects-fast) var(--ease-effects-fast);
 }
 button:not(:disabled):active {
   scale: 0.96;
 }
 .workspace-panel-host {
+  overflow: visible;
+  z-index: 8;
+  background: transparent;
+  position: relative;
   flex-basis: 0;
   width: 0;
   overflow: visible;
@@ -23,6 +28,12 @@ button:not(:disabled):active {
   background: transparent;
 }
 .workspace-panel-content {
+  --window-pad: 24px 20px;
+  --window-surface: var(--app-bg);
+  overflow: visible;
+  background: transparent;
+  display: flex;
+  position: fixed;
   opacity: 1;
   scale: 1;
   transition:
@@ -35,10 +46,6 @@ button:not(:disabled):active {
 .workspace-panel-content[data-mode='sheet'] {
   transform-origin: left center;
 }
-.workspace-panel-content[data-motion-state='closing'] {
-  opacity: 0;
-  scale: 0.97;
-}
 @starting-style {
   .workspace-panel-content {
     opacity: 0;
@@ -46,6 +53,10 @@ button:not(:disabled):active {
   }
 }
 .window-snap-preview {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  z-index: 450;
+  position: fixed;
   opacity: 1;
   transition: opacity var(--motion-effects-fast) var(--ease-effects-fast);
 }
@@ -67,6 +78,7 @@ button:not(:disabled):active {
   scale: 0.92;
 }
 .workspace-panel-content[data-motion-state='closing'] {
+  scale: 0.97;
   opacity: 0;
   translate: -12px 0;
   clip-path: inset(0 12px 0 0);
@@ -89,6 +101,7 @@ button:not(:disabled):active {
   }
 }
 .creation-extra {
+  gap: 2px;
   display: block;
   flex: 0 0 auto;
   width: 0;
@@ -116,6 +129,9 @@ button:not(:disabled):active {
   rotate: 180deg;
 }
 .board-node {
+  font-size: var(--md-type-body-medium);
+  box-shadow: none;
+  position: relative;
   transform-origin: center;
   animation:
     motion-node-fade var(--motion-effects-fast) var(--ease-effects-fast),
@@ -160,6 +176,10 @@ button:not(:disabled):active {
   animation: motion-fade-in var(--motion-effects-slow) var(--ease-effects-slow);
 }
 .react-flow__edge-path {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 3;
+  stroke: var(--edge-color, var(--edge));
   transition:
     stroke var(--motion-effects-fast) var(--ease-effects-fast),
     stroke-width var(--motion-effects-fast) var(--ease-effects-fast),
@@ -173,12 +193,18 @@ button:not(:disabled):active {
     0 1px 2px rgb(0 0 0 / 0.08),
     0 2px 8px rgb(0 0 0 / 0.06);
 }
+/* AI moment: a streaming card is ringed by the gradient, breathing until tokens finish. */
 .board-node.streaming::after {
   content: '';
   position: absolute;
-  inset: -1px;
-  border: 1.5px solid var(--primary);
-  border-radius: inherit;
+  inset: -2px;
+  padding: 2px;
+  border-radius: calc(var(--md-sys-shape-corner-large-increased) + 2px);
+  background: var(--ai-gradient);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
   pointer-events: none;
   animation: motion-stream-outline 1.6s var(--ease-effects-slow) infinite alternate;
 }
@@ -189,6 +215,8 @@ button:not(:disabled):active {
 
 /* Messages rise into place; the waiting placeholder pulses until tokens arrive. */
 .message {
+  line-height: 1.7;
+  font-size: 14px;
   animation:
     motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
     motion-rise var(--motion-spatial-default) var(--ease-spatial-default);
@@ -203,11 +231,23 @@ button:not(:disabled):active {
 
 /* Composer: focus glow, and the branching label slides in when a used card is chosen. */
 .message-bar {
+  box-shadow: var(--md-sys-elevation-3);
+  z-index: 5;
+  transform: translateX(-50%);
+  position: absolute;
   transition:
     border-color var(--motion-effects-default) var(--ease-effects-default),
     box-shadow var(--motion-effects-default) var(--ease-effects-default);
 }
 .composer-branching {
+  white-space: nowrap;
+  font-weight: 500;
+  font-size: var(--md-type-label-medium, 12px);
+  color: var(--primary);
+  flex-shrink: 0;
+  gap: 6px;
+  align-items: center;
+  display: inline-flex;
   animation:
     motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
     motion-slide-in var(--motion-spatial-fast) var(--ease-spatial-fast);
@@ -220,9 +260,12 @@ button:not(:disabled):active {
 .toast {
   animation:
     motion-fade-in var(--motion-effects-default) var(--ease-effects-default),
-    motion-drop-in var(--motion-spatial-fast) var(--ease-spatial-fast);
+    motion-rise var(--motion-spatial-fast) var(--ease-spatial-fast);
 }
 .board-row {
+  position: relative;
+  gap: 2px;
+  align-items: center;
   animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
 }
 .token-island:not(.token-island-collapsed)
@@ -230,6 +273,16 @@ button:not(:disabled):active {
   animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
 }
 .token-island {
+  box-shadow:
+    0 4px 8px 3px rgb(0 0 0 / 0.15),
+    0 1px 3px rgb(0 0 0 / 0.3);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  overflow: hidden;
+  display: flex;
+  z-index: 25;
+  position: absolute;
   transition:
     border-radius var(--motion-effects-default) var(--ease-effects-default),
     box-shadow var(--motion-effects-default) var(--ease-effects-default),
@@ -266,10 +319,10 @@ button:not(:disabled):active {
 }
 @keyframes motion-stream-outline {
   from {
-    opacity: 0.15;
+    opacity: 0.35;
   }
   to {
-    opacity: 0.7;
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

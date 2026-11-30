@@ -187,12 +187,15 @@ test('PNG export keeps the last Markdown table row readable', async ({ page }) =
   const cell = await page
     .locator('.note-preview tbody tr:last-child td:last-child')
     .evaluate((el) => {
-      const card = el.closest('.react-flow__node')!.getBoundingClientRect();
+      const node = el.closest('.react-flow__node') as HTMLElement;
+      const card = node.getBoundingClientRect();
       const box = el.getBoundingClientRect();
-      const zoom = card.width / (el.closest('.react-flow__node') as HTMLElement).offsetWidth;
+      const zoom = card.width / node.offsetWidth;
+      // Exports omit card controls, so content sits higher by the toolbar's height.
+      const controls = node.querySelector<HTMLElement>('.note-toolbar')?.offsetHeight ?? 0;
       return {
         x: 80 + (box.x - card.x) / zoom + 6,
-        y: 80 + (box.y - card.y) / zoom + 6,
+        y: 80 + (box.y - card.y) / zoom - controls + 6,
         width: box.width / zoom - 12,
         height: box.height / zoom - 12,
       };

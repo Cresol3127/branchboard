@@ -70,13 +70,15 @@ const blankBoard = (name = 'Untitled canvas'): Board => ({
   updatedAt: Date.now(),
   createdAt: Date.now(),
 });
+/** Default chat card height: compact, and equal to the auto-size minimum. */
+export const CHAT_HEIGHT = 320;
 const makeNode = (type: BoardNode['type'], position: XYPosition): BoardNode => ({
   id: uid(),
   type,
   position,
   style: {
     width: type === 'group' ? 700 : 340,
-    height: type === 'group' ? 450 : type === 'note' ? 260 : 380,
+    height: type === 'group' ? 450 : type === 'note' ? 260 : CHAT_HEIGHT,
   },
   data: {
     title:
@@ -459,6 +461,36 @@ const controllers = new Map<string, AbortController>();
 /** Spacing for new branch and merge cards: room for the connection between cards. */
 const BRANCH_GAP_X = 60;
 const BRANCH_GAP_Y = 80;
+const CHAT_SIZE = { width: 340, height: CHAT_HEIGHT };
+
+/**
+ * First free slot for a new chat card in one row, trying the given column offsets in order.
+ * Keeps new cards in their row instead of letting collision resolution push them down behind
+ * another card, where their connection would cross it. Null when every slot is taken.
+ */
+function freeSlot(board: Board, x: number, y: number, offsets: number[]) {
+  const margin = 24;
+  const occupied = board.nodes
+    .filter((n) => n.type !== 'group')
+    .map((n) => ({
+      ...absolutePosition(n, board.nodes),
+      width: Number(n.style?.width) || CHAT_SIZE.width,
+      height: Number(n.style?.height) || CHAT_SIZE.height,
+    }));
+  const step = CHAT_SIZE.width + BRANCH_GAP_X;
+  for (const offset of offsets) {
+    const left = x + offset * step;
+    const clear = occupied.every(
+      (r) =>
+        left + CHAT_SIZE.width + margin <= r.x ||
+        left >= r.x + r.width + margin ||
+        y + CHAT_SIZE.height + margin <= r.y ||
+        y >= r.y + r.height + margin,
+    );
+    if (clear) return { x: left, y };
+  }
+  return null;
+}
 const remapContext = (data: NodeData, remap: Map<string, string>): NodeData => ({
   ...data,
   ...(data.contextInclude
@@ -666,12 +698,17 @@ export const useStore = create<State>((set, get) => {
     // Trees grow downward: the first follow-up sits under its parent and later siblings fan
     // out to the right. Collision resolution below keeps every card visible.
     const siblings = b.edges.filter((e) => e.source === id).length;
+    const row = origin.y + (Number(parent.style?.height) || CHAT_SIZE.height) + BRANCH_GAP_Y;
+    const preferred = {
+      x: origin.x + siblings * ((Number(parent.style?.width) || CHAT_SIZE.width) + BRANCH_GAP_X),
+      y: row,
+    };
     const child = makeNode(
       'chat',
-      position || {
-        x: origin.x + siblings * ((Number(parent.style?.width) || 340) + BRANCH_GAP_X),
-        y: origin.y + (Number(parent.style?.height) || 380) + BRANCH_GAP_Y,
-      },
+      position ||
+        freeSlot(b, preferred.x, row, [0, 1, 2, 3, 4, 5]) ||
+        freeSlot(b, origin.x, row, [-1, -2, -3]) ||
+        preferred,
     );
     child.data.color = parent.data.color;
     if (parent.data.provider && parent.data.model) {
@@ -718,7 +755,7 @@ export const useStore = create<State>((set, get) => {
     });
     const size = (node: BoardNode) => ({
       width: Number(node.style?.width) || 340,
-      height: Number(node.style?.height) || 380,
+      height: Number(node.style?.height) || CHAT_HEIGHT,
     });
     const positions = parents.map((parent) => absolutePosition(parent, b.nodes));
     // The merged card sits below both parents, centred between them.
@@ -728,7 +765,11 @@ export const useStore = create<State>((set, get) => {
     const bottom = Math.max(
       ...positions.map((position, i) => position.y + size(parents[i]).height),
     );
-    const child = makeNode('chat', { x: middle - 170, y: bottom + BRANCH_GAP_Y });
+    const centred = { x: middle - CHAT_SIZE.width / 2, y: bottom + BRANCH_GAP_Y };
+    const child = makeNode(
+      'chat',
+      freeSlot(b, centred.x, centred.y, [0, 1, -1, 2, -2, 3, -3]) || centred,
+    );
     const label = (title: string) => title.trim().slice(0, 60) || 'Untitled';
     child.data.title = `Merge · ${label(parents[0].data.title)} + ${label(parents[1].data.title)}`;
     const firstChat = parents.find((parent) => parent.type === 'chat');
@@ -1331,12 +1372,12 @@ export const useStore = create<State>((set, get) => {
               ? {
                   height: data.collapsed
                     ? 50
-                    : n.data.expandedHeight || (n.type === 'chat' ? 380 : 260),
+                    : n.data.expandedHeight || (n.type === 'chat' ? CHAT_HEIGHT : 260),
                   style: {
                     ...n.style,
                     height: data.collapsed
                       ? 50
-                      : n.data.expandedHeight || (n.type === 'chat' ? 380 : 260),
+                      : n.data.expandedHeight || (n.type === 'chat' ? CHAT_HEIGHT : 260),
                   },
                 }
               : {}),

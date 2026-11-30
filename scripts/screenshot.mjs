@@ -219,24 +219,30 @@ try {
   await capture('23-delete-message.png');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await command('Search saved content');
-  const historySearch = page.getByRole('region', { name: 'Search saved content', exact: true });
-  await historySearch.getByRole('searchbox').fill('history tools');
-  await expect(historySearch.locator('.history-search-results button')).toHaveCount(1);
+  const historySearch = page.getByRole('region', { name: 'Command palette', exact: true });
+  await historySearch
+    .getByRole('combobox', { name: 'Search commands and nodes' })
+    .fill('history tools');
+  await expect(historySearch.locator('.launcher-item')).toHaveCount(1);
   await capture('24-history-search.png');
-  await historySearch.locator('.history-search-results button').click();
+  await historySearch.locator('.launcher-item').click();
   await expect(saved).toBeFocused();
   await capture('25-history-search-target.png');
   await command('Theme: dark');
   await command('Search saved content');
-  await historySearch.getByRole('searchbox').fill('history tools');
+  await historySearch
+    .getByRole('combobox', { name: 'Search commands and nodes' })
+    .fill('history tools');
   await capture('26-dark-history-search.png');
   await page.keyboard.press('Escape');
   await command('Theme: light');
   await page.setViewportSize({ width: 390, height: 844 });
   await command('Search saved content');
-  await historySearch.getByRole('searchbox').fill('history tools');
+  await historySearch
+    .getByRole('combobox', { name: 'Search commands and nodes' })
+    .fill('history tools');
   await capture('27-mobile-history-search.png');
-  await historySearch.locator('.history-search-results button').click();
+  await historySearch.locator('.launcher-item').click();
   await expect(saved).toBeFocused();
   await saved.getByRole('button', { name: 'Edit message', exact: true }).click();
   await capture('28-mobile-edit-message.png');

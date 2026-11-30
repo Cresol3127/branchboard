@@ -263,12 +263,9 @@ test('keyboard copy/paste works across canvases and universal search carries its
   await page.keyboard.press('Control+Shift+z');
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await page.getByRole('button', { name: 'Search', exact: true }).click();
+  // The unified launcher searches saved messages and notes inline, beside commands.
   await page.getByRole('combobox', { name: 'Search commands and nodes' }).fill('ordinary message');
-  await page.getByRole('button', { name: /Search saved messages & notes/ }).click();
-  await expect(page.getByRole('searchbox')).toHaveValue('ordinary message');
-  await expect(page.getByRole('region', { name: 'Search saved content' })).toContainText(
-    '2 matches',
-  );
+  await expect(page.getByRole('region', { name: 'Command palette' })).toContainText('2 matches');
 });
 
 test('touch scrolls conversation content without dragging the card or panning the canvas', async ({

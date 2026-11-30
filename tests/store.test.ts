@@ -785,6 +785,16 @@ describe('node operations and undo', () => {
     expect(board().nodes).toHaveLength(1);
     expect(board().edges).toHaveLength(0);
   });
+  it('places a branch in the next free slot of its row instead of behind another card', () => {
+    const s = store.useStore.getState();
+    const parent = s.addNode('chat', { x: 0, y: 0 });
+    // A note already occupies the slot directly below the parent.
+    s.addNode('note', { x: 0, y: store.CHAT_HEIGHT + 80 });
+    const child = s.branch(parent);
+    const placed = board().nodes.find((n) => n.id === child)!;
+    expect(placed.position.y).toBe(store.CHAT_HEIGHT + 80);
+    expect(placed.position.x).toBeGreaterThanOrEqual(340 + 24);
+  });
   it('merges two selected parents into one shared child with combined context and undo', () => {
     const s = store.useStore.getState();
     const root = s.addNode('chat', { x: 0, y: 0 });
