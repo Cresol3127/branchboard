@@ -53,7 +53,6 @@
   --md-sys-state-focus: 10%;
   --md-sys-state-pressed: 10%;
   /* Reserved for AI moments only: streaming, the assistant marker and the greeting. */
-  --ai-gradient: linear-gradient(90deg, #4285f4 0%, #9b72cb 55%, #d96570 100%);
   /* The logo keeps the original sage identity whatever palette is active. */
   --brand-container: #d1e8d5;
   --on-brand-container: #0c1f14;
@@ -682,14 +681,14 @@ h3 {
   border-radius: var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-extra-small)
     var(--md-sys-shape-corner-large-increased) var(--md-sys-shape-corner-large-increased);
 }
-/* AI moment: the assistant marker carries the gradient, nothing else in a card does. */
+/* The assistant marker: a small primary dot beside the label. */
 .message.assistant .message-label::before {
   content: '';
   flex: none;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--ai-gradient);
+  background: var(--primary);
 }
 .message-tools {
   opacity: 0;
@@ -954,4 +953,52 @@ input[type='file']::file-selector-button {
 }
 input[type='file']::file-selector-button:hover {
   background: color-mix(in srgb, var(--primary) var(--md-sys-state-hover), transparent);
+}
+.help-guide .help-contribute {
+  padding: 20px 20px 20px 64px;
+  border-radius: var(--md-sys-shape-corner-large-increased, 20px);
+  background: var(--md-sys-color-surface-container, var(--surface));
+}
+.help-guide .help-contribute > span {
+  top: 22px;
+  left: 20px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--md-sys-color-secondary-container, var(--accent));
+  color: var(--md-sys-color-on-secondary-container, var(--on-accent));
+}
+.help-guide code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--md-sys-color-surface-container-highest, var(--hover));
+  font-size: 13px;
+}
+.help-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.help-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--md-sys-color-secondary-container, var(--accent));
+  color: var(--md-sys-color-on-secondary-container, var(--on-accent));
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.help-links a:first-child {
+  background: var(--primary);
+  color: var(--md-sys-color-on-primary, #fff);
+}
+.help-links a:hover {
+  filter: brightness(1.06);
 }

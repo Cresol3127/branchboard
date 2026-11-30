@@ -70,16 +70,34 @@ function Anchors() {
 
 export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
   const selectText = useCanvasTextSelection();
-  const state = useStore(),
-    board = currentBoard(state);
-  const streaming = Boolean(state.streaming[id]);
+  // Narrow subscriptions: a card re-renders for its own changes, never on every drag frame
+  // of another card. Store actions are stable, so they are read without subscribing.
+  const state = useStore.getState();
+  useStore((s) => s.currentId);
+  const streaming = useStore((s) => Boolean(s.streaming[id]));
+  const historyBusy = useStore((s) => Object.values(s.streaming).some(Boolean));
+  const matchedMessage = useStore((s) =>
+    s.historyTarget?.boardId === s.currentId && s.historyTarget.nodeId === id
+      ? s.historyTarget.messageId
+      : undefined,
+  );
+  useStore((s) => {
+    const b = currentBoard(s);
+    const chosen = b.nodes.filter((node) => node.selected);
+    const pair = chosen.length === 2 && chosen.every((node) => node.type !== 'group');
+    return [
+      chosen.map((node) => node.id).join(','),
+      pair && canConnect(chosen[0].id, chosen[1].id, b.edges),
+      pair && canConnect(chosen[1].id, chosen[0].id, b.edges),
+    ].join('|');
+  });
+  const board = currentBoard(state);
   const currentNode = board.nodes.find((n) => n.id === id);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const editHistory = (messageId: string, mode: 'edit' | 'delete') =>
     useWorkspacePanels.setState({
       messageEditor: { boardId: board.id, nodeId: id, messageId, mode },
     });
-  const historyBusy = Object.values(state.streaming).some(Boolean);
   const selectedNodes = board.nodes.filter((node) => node.selected);
   const mergeable =
     !historyBusy &&
@@ -254,7 +272,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                       key={m.id}
                       data-message-id={m.id}
                       tabIndex={-1}
-                      className={`message ${m.role} ${streaming && !m.content ? 'pending' : ''} ${state.historyTarget?.boardId === board.id && state.historyTarget.nodeId === id && state.historyTarget.messageId === m.id ? 'search-match' : ''}`}
+                      className={`message ${m.role} ${streaming && !m.content ? 'pending' : ''} ${matchedMessage === m.id ? 'search-match' : ''}`}
                     >
                       <div className="message-heading">
                         <span className="message-label">

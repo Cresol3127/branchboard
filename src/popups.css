@@ -1,0 +1,118 @@
+/* Shared popup surface: context menus, the model picker, the launcher and transient
+   dialogs all use one M3 menu treatment — the same tone as the header search bar, one
+   corner size, level-2 elevation, no outline, and the same row states. Loaded last so it
+   is the single source of truth for these surfaces. */
+:root {
+  --popup-surface: var(--md-sys-color-surface-container, var(--surface));
+  --popup-radius: var(--md-sys-shape-corner-large-increased, 20px);
+  --popup-shadow: var(--md-sys-elevation-2);
+  --popup-row-radius: var(--md-sys-shape-corner-medium, 12px);
+  --popup-row-hover: color-mix(in srgb, var(--text) var(--md-sys-state-hover), transparent);
+  --popup-row-active: var(--md-sys-color-secondary-container, var(--accent));
+  --popup-row-on-active: var(--md-sys-color-on-secondary-container, var(--on-accent));
+}
+
+.context-menu,
+.model-menu,
+.workspace-panel-content[data-mode='transient'] > .modal {
+  border: 0;
+  border-radius: var(--popup-radius);
+  background: var(--popup-surface);
+  color: var(--text);
+  box-shadow: var(--popup-shadow);
+}
+.context-menu,
+.model-menu {
+  padding: 8px;
+}
+
+/* Rows: icon, label, optional trailing text. Hover is a state layer; the keyboard-active
+   row fills with secondary-container and rounds fully, as in the launcher. */
+.context-menu > button,
+.context-menu > [role='menuitem'],
+.model-menu .model-options [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--popup-row-radius);
+  color: var(--text);
+  font-size: var(--md-type-body-medium, 14px);
+  text-align: left;
+  transition:
+    background-color var(--motion-effects-fast) var(--ease-effects-fast),
+    border-radius var(--motion-spatial-fast) var(--ease-spatial-fast);
+}
+.context-menu > button > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.context-menu > button:hover:not(:disabled),
+.model-menu .model-options [role='option']:hover {
+  background: var(--popup-row-hover);
+}
+.context-menu > button:focus-visible,
+.model-menu .model-options [role='option'][data-active='true'],
+.launcher-item[aria-selected='true'] {
+  outline: 0;
+  border-radius: 999px;
+  background: var(--popup-row-active);
+  color: var(--popup-row-on-active);
+}
+.context-menu > button:focus-visible > svg {
+  color: currentColor;
+}
+.context-menu > button.danger {
+  color: var(--md-sys-color-error, #b3261e);
+}
+.context-menu > button.danger > svg {
+  color: currentColor;
+}
+.launcher-item {
+  border-radius: var(--popup-row-radius);
+}
+.launcher-item:hover:not([aria-selected='true']) {
+  background: var(--popup-row-hover);
+}
+
+/* Section labels and dividers read the same in every popup. */
+.model-menu .model-section-label,
+.launcher-section {
+  padding: 8px 12px 4px;
+  color: var(--primary);
+  font-size: var(--md-type-label-medium, 12px);
+  font-weight: 500;
+  letter-spacing: 0.4px;
+}
+.context-menu hr,
+.context-menu .color-options,
+.model-menu-footer {
+  border-top: 1px solid var(--md-sys-color-outline-variant, var(--line));
+}
+.context-menu hr {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant, var(--line));
+}
+
+/* Search fields inside popups match the launcher field. */
+.model-menu > input {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-highest, var(--hover));
+  color: var(--text);
+  font-size: var(--md-type-body-medium, 14px);
+  outline: none;
+}
+.model-menu > input:focus,
+.model-menu > input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+  caret-color: var(--primary);
+}

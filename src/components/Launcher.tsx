@@ -1,8 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Blocks,
   Bot,
   ClipboardPaste,
   Copy,
@@ -71,7 +78,6 @@ const icons: Record<string, ReactNode> = {
   'Drawing & annotations': <Pencil />,
   'New canvas': <Plus />,
   'Projects & folders': <FolderOpen />,
-  'Canvas templates': <Blocks />,
   'Search saved content': <History />,
   'Focus message composer': <MessageSquareText />,
   'Reset zoom': <Crosshair />,
@@ -134,10 +140,48 @@ function leading(row: Row) {
   return icons[row.action.label] ?? <Terminal />;
 }
 
+/** Selector for the header search bar the launcher expands out of. */
+export const LAUNCHER_ANCHOR = '.header-search';
+/** Width used only when the header bar has collapsed to an icon button. */
+const COMPACT_VIEW_WIDTH = 480;
+const COMPACT_BAR = 200;
+const EDGE = 8;
+
 /**
- * One launcher for commands, navigation and saved content. Results sit above a search
- * field at the bottom; a leading ">" narrows to commands. The field comes first in DOM
- * order so focus and screen-reader order stay natural while the list renders above it.
+ * Where the launcher sits: an M3 docked search view grows out of the header search bar,
+ * keeping the field exactly where the bar was and dropping results below it.
+ */
+function anchorStyle(): CSSProperties {
+  const bar = document.querySelector(LAUNCHER_ANCHOR)?.getBoundingClientRect();
+  const viewport = document.documentElement.clientWidth;
+  // The view never grows wider than the bar it opens from, unless the bar is only an icon.
+  const width = Math.min(
+    bar && bar.width >= COMPACT_BAR ? bar.width : COMPACT_VIEW_WIDTH,
+    viewport - EDGE * 2,
+  );
+  if (!bar || !bar.width) {
+    return {
+      '--launcher-left': `${(viewport - width) / 2}px`,
+      '--launcher-width': `${width}px`,
+    } as CSSProperties;
+  }
+  const centre = bar.left + bar.width / 2;
+  const left = Math.min(Math.max(centre - width / 2, EDGE), viewport - width - EDGE);
+  return {
+    '--launcher-left': `${left}px`,
+    '--launcher-top': `${bar.top}px`,
+    '--launcher-width': `${width}px`,
+    '--launcher-bar-height': `${bar.height}px`,
+    // Insets of the bar inside the view, for the expand-from-bar morph.
+    '--launcher-from-left': `${Math.max(bar.left - left, 0)}px`,
+    '--launcher-from-right': `${Math.max(left + width - bar.right, 0)}px`,
+  } as CSSProperties;
+}
+
+/**
+ * One launcher for commands, navigation and saved content, opened from the header search
+ * bar: the field stays in the bar's place and results drop below it. A leading ">"
+ * narrows to commands.
  */
 export function Launcher({
   actions,
@@ -158,6 +202,26 @@ export function Launcher({
   const [active, setActive] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<CSSProperties>(anchorStyle);
+
+  useLayoutEffect(() => {
+    const update = () => setAnchor(anchorStyle());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  // A docked search view has no scrim: pressing anywhere outside it dismisses it.
+  const dismiss = useRef(onClose);
+  dismiss.current = onClose;
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const view = field.current?.closest('.launcher');
+      if (view && !view.contains(event.target as Node)) dismiss.current();
+    };
+    window.addEventListener('pointerdown', outside, true);
+    return () => window.removeEventListener('pointerdown', outside, true);
+  }, []);
 
   const commandsOnly = query.startsWith(COMMAND_PREFIX);
   const needle = (commandsOnly ? query.slice(COMMAND_PREFIX.length) : query).trim().toLowerCase();
@@ -242,11 +306,12 @@ export function Launcher({
       kind="search"
       title="Command palette"
       transient
-      placement="bottom"
+      placement="anchor"
+      style={anchor}
       onClose={onClose}
       className="launcher command-palette"
     >
-      <div className="launcher-field">
+      <div className="launcher-field" ref={field}>
         <Search aria-hidden="true" />
         <input
           data-autofocus
@@ -259,7 +324,7 @@ export function Launcher({
           placeholder={
             scope === 'content'
               ? 'Search messages and notes…'
-              : `Search your workspace · type "${COMMAND_PREFIX}" for commands`
+              : `Search, or type "${COMMAND_PREFIX}" for commands`
           }
           value={query}
           maxLength={500}
@@ -276,7 +341,7 @@ export function Launcher({
             const previous =
               e.key === 'ArrowUp' ||
               (e.key === 'Tab' && e.shiftKey) ||
-              (e.ctrlKey && ['k', 'p'].includes(e.key.toLowerCase()));
+              (e.ctrlKey && e.key.toLowerCase() === 'p');
             if (next || previous) {
               e.preventDefault();
               move(next ? 1 : -1);
@@ -294,7 +359,7 @@ export function Launcher({
             onClick={() => {
               setQuery('');
               setActive(0);
-              document.querySelector<HTMLInputElement>('.launcher-field input')?.focus();
+              field.current?.querySelector('input')?.focus();
             }}
           >
             <X aria-hidden="true" />

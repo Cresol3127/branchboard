@@ -1360,10 +1360,10 @@ select:not([multiple]):not([size]):disabled {
   cursor: default;
   opacity: 0.38;
 }
-/* Dark tonal elevation: cards sit lighter than the canvas stage (surface-container-low),
-   not darker. Custom palettes verify text contrast against this role. */
+/* Dark cards sit one tonal step above the canvas (surface-container over
+   surface-container-low): the same tone as the header search bar, never brighter. */
 :root[data-theme='dark'] .board-node {
-  background: var(--md-sys-color-surface-container-high, #2b2c2f);
+  background: var(--md-sys-color-surface-container, #202124);
 }
 /* "Branching from" label in the message bar (one question per card). */
 /* Selection bar: labelled actions floating above a multi-card selection. */
@@ -1401,7 +1401,7 @@ select:not([multiple]):not([size]):disabled {
 .selection-bar button.primary-action:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
-/* Empty canvas: a calm greeting with one expressive moment (the gradient word). */
+/* Empty canvas: a calm greeting; the first word takes the primary colour. */
 .canvas-greeting {
   position: absolute;
   inset: 0 0 calc(var(--composer-height, 120px) + 48px);
@@ -1428,10 +1428,7 @@ select:not([multiple]):not([size]):disabled {
   letter-spacing: -0.5px;
 }
 .canvas-greeting .ai-text {
-  background: var(--ai-gradient);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  color: var(--primary);
 }
 .canvas-greeting p {
   max-width: 46ch;

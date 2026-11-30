@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { XYPosition } from '@xyflow/react';
 import { ArrowUp, GitBranch, GitMerge, MessageCircle, Square } from 'lucide-react';
 import {
@@ -9,7 +9,8 @@ import {
   isUsedConversation,
 } from '../composer';
 import { contextFor, estimateTokens } from '../graph';
-import { currentBoard, useStore } from '../store';
+import { useContentBoard, useStore } from '../store';
+import { useShallow } from 'zustand/react/shallow';
 import { nodeLabel } from '../nodeLabel';
 import { ModelSelector } from './ModelSelector';
 import { IconButton } from './ui';
@@ -21,8 +22,20 @@ export function MessageBar({
   positionForConversation: () => XYPosition;
   onCreate: (id: string) => void;
 }) {
-  const state = useStore();
-  const board = currentBoard(state);
+  const board = useContentBoard();
+  const state = {
+    ...useStore.getState(),
+    ...useStore(
+      useShallow((s) => ({
+        streaming: s.streaming,
+        composerDrafts: s.composerDrafts,
+        composerModels: s.composerModels,
+        branchModels: s.branchModels,
+        modelPreferences: s.modelPreferences,
+        providers: s.providers,
+      })),
+    ),
+  };
   const target = composerTarget(board, state.streaming);
   const node = target.kind === 'chat' ? target.node : null;
   const ambiguous = target.kind === 'choose';
@@ -48,9 +61,12 @@ export function MessageBar({
     state.modelPreferences.recent[0];
   const provider = state.providers.find((p) => p.id === (selection?.provider || 'openai'));
   const limit = branching ? undefined : node?.data.contextTokenLimit;
-  const messages = node && limit ? contextFor(node.id, board.nodes, board.edges) : [];
-  if (draft.trim()) messages.push({ id: 'draft', role: 'user', content: draft.trim() });
-  const tokens = estimateTokens(messages);
+  // `board` keeps its identity while cards only move, so this skips drag frames.
+  const tokens = useMemo(() => {
+    const messages = node && limit ? contextFor(node.id, board.nodes, board.edges) : [];
+    if (draft.trim()) messages.push({ id: 'draft', role: 'user', content: draft.trim() });
+    return estimateTokens(messages);
+  }, [board, node, limit, draft]);
   const overBudget = Boolean(limit && tokens > limit);
   const input = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLElement>(null);

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { create } from 'zustand';
 import {
   applyEdgeChanges,
@@ -364,10 +365,6 @@ type State = {
   deleteFolder: (id: string) => void;
   moveBoard: (id: string, folderId?: string) => void;
   toggleFavorite: (id: string) => void;
-  saveTemplate: (name: string, includeMessages?: boolean) => string;
-  renameTemplate: (id: string, name: string) => void;
-  deleteTemplate: (id: string) => void;
-  useTemplate: (id: string, folderId?: string) => void;
   currentId: string;
   past: Board[];
   future: Board[];
@@ -1003,42 +1000,6 @@ export const useStore = create<State>((set, get) => {
           ? o.favoriteBoardIds.filter((favorite) => favorite !== id)
           : [...o.favoriteBoardIds, id],
       }));
-    },
-    saveTemplate: (name, includeMessages = false) => {
-      if (Object.values(get().streaming).some(Boolean))
-        throw new Error('Stop active generations before saving a template.');
-      const title = organizationName(name);
-      const board = validateBoard(currentBoard(get()));
-      board.name = title;
-      if (!includeMessages) {
-        board.nodes = board.nodes.map((n) => ({ ...n, data: { ...n.data, messages: [] } }));
-        board.edges = board.edges.map(({ data: _data, ...edge }) => edge);
-      }
-      const id = uid();
-      organize((o) => ({
-        ...o,
-        templates: [...o.templates, { id, name: title, createdAt: Date.now(), board }],
-      }));
-      return id;
-    },
-    renameTemplate: (id, name) => {
-      const title = organizationName(name);
-      organize((o) => ({
-        ...o,
-        templates: o.templates.map((t) => (t.id === id ? { ...t, name: title } : t)),
-      }));
-    },
-    deleteTemplate: (id) =>
-      organize((o) => ({ ...o, templates: o.templates.filter((t) => t.id !== id) })),
-    useTemplate: (id, folderId) => {
-      checkFolder(folderId);
-      if (Object.values(get().streaming).some(Boolean))
-        throw new Error('Stop active generations before creating a canvas from a template.');
-      const template = get().organization.templates.find((t) => t.id === id);
-      if (!template) throw new Error('Template no longer exists.');
-      get().importBoard({ ...template.board, name: template.name });
-      if (folderId) get().moveBoard(get().currentId, folderId);
-      set({ toast: 'New independent canvas created from template.' });
     },
     past: [],
     future: [],
@@ -1916,3 +1877,38 @@ useStore.subscribe((s, previous) => {
   }
 });
 if (typeof window !== 'undefined') window.addEventListener('pagehide', saveWorkspace);
+
+/** True when two boards differ only in node positions (as on every drag frame). */
+function sameContent(a: Board, b: Board) {
+  return (
+    a.id === b.id &&
+    a.edges === b.edges &&
+    a.nodes.length === b.nodes.length &&
+    a.nodes.every((n, i) => {
+      const m = b.nodes[i];
+      return (
+        n.id === m.id &&
+        n.type === m.type &&
+        n.data === m.data &&
+        n.selected === m.selected &&
+        n.style?.width === m.style?.width &&
+        n.style?.height === m.style?.height
+      );
+    })
+  );
+}
+
+/**
+ * The current board for components that read content, selection, sizes and edges but not
+ * positions: it keeps its identity while cards are only moved, so dragging a card does not
+ * re-render (or re-estimate tokens in) the message bar and token island on every frame.
+ */
+export function useContentBoard() {
+  const cache = useRef<Board | null>(null);
+  return useStore((s) => {
+    const board = currentBoard(s);
+    if (cache.current && sameContent(cache.current, board)) return cache.current;
+    cache.current = board;
+    return board;
+  });
+}

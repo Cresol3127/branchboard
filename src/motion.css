@@ -133,9 +133,8 @@ button:not(:disabled):active {
   box-shadow: none;
   position: relative;
   transform-origin: center;
-  animation:
-    motion-node-fade var(--motion-effects-fast) var(--ease-effects-fast),
-    motion-node-scale var(--motion-spatial-fast) var(--ease-spatial-fast);
+  /* Opacity only: a scale on mount re-rasterizes every card when a canvas opens. */
+  animation: motion-node-fade var(--motion-effects-fast) var(--ease-effects-fast);
   transition:
     border-color var(--motion-effects-fast) var(--ease-effects-fast),
     box-shadow var(--motion-effects-fast) var(--ease-effects-fast);
@@ -159,11 +158,6 @@ button:not(:disabled):active {
     opacity: 0;
   }
 }
-@keyframes motion-node-scale {
-  from {
-    scale: 0.96;
-  }
-}
 /* --- Coverage pass: everything that appears, streams or changes state animates. ---
    Only opacity, colour and the standalone `translate` property animate here, so graph
    coordinates, card sizing and pointer targets are never moved by motion. */
@@ -183,8 +177,7 @@ button:not(:disabled):active {
   transition:
     stroke var(--motion-effects-fast) var(--ease-effects-fast),
     stroke-width var(--motion-effects-fast) var(--ease-effects-fast),
-    opacity var(--motion-effects-fast) var(--ease-effects-fast),
-    filter var(--motion-effects-default) var(--ease-effects-default);
+    opacity var(--motion-effects-fast) var(--ease-effects-fast);
 }
 
 /* Cards: a calm hover lift, and a breathing outline while a reply streams in. */
@@ -193,14 +186,14 @@ button:not(:disabled):active {
     0 1px 2px rgb(0 0 0 / 0.08),
     0 2px 8px rgb(0 0 0 / 0.06);
 }
-/* AI moment: a streaming card is ringed by the gradient, breathing until tokens finish. */
+/* A streaming card is ringed in the primary colour, breathing until tokens finish. */
 .board-node.streaming::after {
   content: '';
   position: absolute;
   inset: -2px;
   padding: 2px;
   border-radius: calc(var(--md-sys-shape-corner-large-increased) + 2px);
-  background: var(--ai-gradient);
+  background: var(--primary);
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -276,9 +269,8 @@ button:not(:disabled):active {
   box-shadow:
     0 4px 8px 3px rgb(0 0 0 / 0.15),
     0 1px 3px rgb(0 0 0 / 0.3);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  /* Opaque, not blurred: a backdrop blur re-renders whenever the canvas moves beneath. */
+  background: var(--popup-surface, var(--surface));
   overflow: hidden;
   display: flex;
   z-index: 25;
@@ -333,5 +325,23 @@ button:not(:disabled):active {
     transition: none !important;
     scroll-behavior: auto !important;
     scale: none !important;
+  }
+}
+
+/* Theme change: the new theme wipes in from the left over a snapshot of the old one. */
+:root[data-theme-swipe='true']::view-transition-old(root),
+:root[data-theme-swipe='true']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-theme-swipe='true']::view-transition-new(root) {
+  animation: theme-swipe var(--motion-spatial-slow, 600ms) var(--ease-spatial-default, ease);
+}
+@keyframes theme-swipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
   }
 }

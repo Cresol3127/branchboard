@@ -1,4 +1,4 @@
-import { Component, useId, useState, type ReactNode } from 'react';
+import { Component, memo, useId, useState, type ReactNode } from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -11,7 +11,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { currentBoard, useStore } from '../store';
+import { useContentBoard, useStore } from '../store';
 import { canConnect } from '../graph';
 import {
   analyzeSelection,
@@ -54,9 +54,9 @@ function loadPrices() {
   }
 }
 
-export function TokenComparison() {
-  const state = useStore();
-  const board = currentBoard(state);
+/** Memoized: it has no props, so parent re-renders on drag frames skip it entirely. */
+export const TokenComparison = memo(function TokenComparison() {
+  const board = useContentBoard();
   const selected = board.nodes.filter((node) => node.selected && node.type === 'chat');
 
   // Trigger when:
@@ -78,7 +78,7 @@ export function TokenComparison() {
       />
     </TokenErrorBoundary>
   ) : null;
-}
+});
 
 function ComparisonIsland({
   headNode,
@@ -87,8 +87,9 @@ function ComparisonIsland({
   headNode?: BoardNode;
   activeNodeId?: string;
 }) {
-  const state = useStore();
-  const board = currentBoard(state);
+  const streaming = useStore((s) => s.streaming);
+  const state = { ...useStore.getState(), streaming };
+  const board = useContentBoard();
   const [closed, setClosed] = useState(false);
   // Selection is often a step toward something else (merging, deleting, branching), so the
   // island always starts as a compact pill and expands only when clicked.

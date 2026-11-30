@@ -133,71 +133,16 @@ test('favorites filter and command actions survive reload and work on the mobile
   await open(page, 'Unfavorite current canvas');
   await expect.poll(async () => (await workspace(page)).organization?.favoriteBoardIds).toEqual([]);
   await open(page, 'Favorite current canvas');
-  const templates = await open(page, 'Canvas templates');
-  await expect(templates.getByLabel('Template name', { exact: true })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(templates.getByRole('button', { name: 'Back to canvas' })).toBeFocused();
+  const library = await open(page, 'Projects & folders');
+  await expect(library.getByLabel('Project or folder name', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(templates).not.toBeVisible();
+  await expect(library).not.toBeVisible();
   await expect
     .poll(async () => (await workspace(page)).organization?.favoriteBoardIds)
     .toEqual(['research']);
 });
 
-test('templates opt in to history, create independent canvases, rename and delete without AI requests', async ({
-  page,
-}) => {
-  await setup(page);
-  let requests = 0;
-  await page.route('**/api/chat', async (route) => {
-    requests++;
-    await route.abort();
-  });
-  const templates = await open(page, 'Canvas templates');
-  await templates.getByLabel('Template name', { exact: true }).fill('Clean workflow');
-  await templates.getByRole('button', { name: 'Save template', exact: true }).click();
-  const clean = templates.getByRole('region', { name: 'Template Clean workflow', exact: true });
-  await expect(clean).toContainText('0 messages');
-  await templates.getByLabel('Template name', { exact: true }).fill('With saved history');
-  await templates.getByRole('checkbox', { name: 'Include saved conversation messages' }).check();
-  await templates.getByRole('button', { name: 'Save template', exact: true }).click();
-  const history = templates.getByRole('region', {
-    name: 'Template With saved history',
-    exact: true,
-  });
-  await expect(history).toContainText('2 messages');
-  await clean.getByLabel('Rename template Clean workflow', { exact: true }).fill('Blank workflow');
-  await clean.getByRole('button', { name: 'Rename', exact: true }).click();
-  await templates
-    .getByRole('region', { name: 'Template Blank workflow', exact: true })
-    .getByRole('button', { name: 'Create canvas from template' })
-    .click();
-  await expect(page.locator('.messages')).not.toContainText('Test research question');
-  await expect(page.locator('.breadcrumbs > input')).toHaveValue('Blank workflow');
-  await expect.poll(async () => (await workspace(page)).boards.length).toBe(3);
-  const first = (await workspace(page)).currentId;
-  await open(page, 'Canvas templates');
-  await history.getByRole('button', { name: 'Create canvas from template' }).click();
-  await expect(page.locator('.messages')).toContainText('Test-only stored answer');
-  await expect.poll(async () => (await workspace(page)).boards.length).toBe(4);
-  expect((await workspace(page)).currentId).not.toBe(first);
-  const saved = await workspace(page);
-  expect(
-    new Set(saved.boards.flatMap((b: { nodes: { id: string }[] }) => b.nodes.map((n) => n.id)))
-      .size,
-  ).toBe(4);
-  await page.reload();
-  await open(page, 'Canvas templates');
-  await history.getByRole('button', { name: 'Delete template', exact: true }).click();
-  await expect(history.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await history.getByRole('button', { name: 'Confirm delete template', exact: true }).click();
-  await expect(templates.getByRole('region')).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.messages')).toContainText('Test-only stored answer');
-  expect(requests).toBe(0);
-});
-
-test('workspace backup round trip remaps folders, favorites and templates while retaining originals', async ({
+test('workspace backup round trip remaps folders and favorites while retaining originals', async ({
   page,
 }) => {
   await setup(page);
@@ -207,10 +152,6 @@ test('workspace backup round trip remaps folders, favorites and templates while 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Research', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Favorite', exact: true }).click();
-  const templates = await open(page, 'Canvas templates');
-  await templates.getByLabel('Template name', { exact: true }).fill('Reusable');
-  await templates.getByRole('button', { name: 'Save template', exact: true }).click();
-  await page.keyboard.press('Escape');
   const backups = await open(page, 'Backups & snapshots');
   const downloadPromise = page.waitForEvent('download');
   await backups.getByRole('button', { name: 'Export workspace backup', exact: true }).click();
@@ -218,7 +159,6 @@ test('workspace backup round trip remaps folders, favorites and templates while 
   const buffer = await readFile((await download.path())!);
   const saved = JSON.parse(buffer.toString());
   expect(saved.organization.folders).toHaveLength(1);
-  expect(saved.organization.templates).toHaveLength(1);
   await page.keyboard.press('Escape');
   await page
     .locator('input[type="file"]')
@@ -227,22 +167,7 @@ test('workspace backup round trip remaps folders, favorites and templates while 
   const restored = await workspace(page);
   const o = restored.organization;
   expect(o.folders).toHaveLength(2);
-  expect(o.templates).toHaveLength(2);
   expect(o.folders[0].id).not.toBe(o.folders[1].id);
-  expect(o.templates[0].board.nodes[0].id).not.toBe(o.templates[1].board.nodes[0].id);
   expect(o.favoriteBoardIds).toEqual(['research', restored.currentId]);
   expect(o.boardFolders[restored.currentId]).toBe(o.folders[1].id);
-  await open(page, 'Canvas templates');
-  await templates.getByLabel('Template destination folder').selectOption(o.folders[1].id);
-  await templates
-    .getByRole('region', { name: 'Template Reusable', exact: true })
-    .last()
-    .getByRole('button', { name: 'Create canvas from template' })
-    .click();
-  await expect
-    .poll(async () => {
-      const w = await workspace(page);
-      return w.organization.boardFolders[w.currentId];
-    })
-    .toBe(o.folders[1].id);
 });

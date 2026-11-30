@@ -106,8 +106,12 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await page.getByRole('button', { name: 'Tips & shortcuts', exact: true }).click();
     const help = page.getByRole('region', { name: 'Help', exact: true });
-    await expect(help.getByRole('heading', { level: 3 })).toHaveCount(3);
-    await expect(help.getByRole('heading', { name: 'Capture a thought' })).toHaveCSS(
+    await expect(help.getByRole('heading', { level: 3 })).toHaveCount(8);
+    await expect(help.getByRole('link', { name: 'Report a bug' })).toHaveAttribute(
+      'href',
+      'https://github.com/Cresol3127/branchboard/issues/new',
+    );
+    await expect(help.getByRole('heading', { name: 'Connect a model' })).toHaveCSS(
       'font-size',
       '18px',
     );
@@ -117,7 +121,7 @@ for (const width of [1440, 390]) {
     await help.getByRole('tab', { name: 'Keyboard shortcuts', exact: true }).focus();
     await page.keyboard.press('Home');
     await expect(help.getByRole('tab', { name: 'Getting started', exact: true })).toBeFocused();
-    await expect(help.getByRole('tabpanel')).toContainText('Connect your ideas');
+    await expect(help.getByRole('tabpanel')).toContainText('Branch instead of scrolling');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Tips & shortcuts', exact: true })).toBeFocused();
   });
