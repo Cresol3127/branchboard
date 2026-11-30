@@ -112,6 +112,7 @@ export function Modal({
   kind = 'settings',
   transient = false,
   placement = 'center',
+  style: frameStyle,
 }: {
   title: string;
   onClose: () => void;
@@ -119,7 +120,9 @@ export function Modal({
   className?: string;
   kind?: PanelKind;
   transient?: boolean;
-  placement?: 'center' | 'top' | 'bottom';
+  /** "anchor" spans the viewport so content can be positioned over page chrome. */
+  placement?: 'center' | 'top' | 'bottom' | 'anchor';
+  style?: CSSProperties;
 }) {
   const id = useId();
   const present = useIsPresent();
@@ -250,13 +253,16 @@ export function Modal({
       }
     : baseBounds;
   const z = transient ? 500 : entry ? Math.min(400, 10 + entry.z) : 10;
-  const style: CSSProperties = {
-    left: bounds.x,
-    top: bounds.y,
-    width: bounds.width,
-    height: bounds.height,
-    zIndex: z,
-  };
+  const anchored = transient && placement === 'anchor';
+  const style: CSSProperties = anchored
+    ? { position: 'fixed', left: 0, top: 0, width: '100vw', height: '100dvh', zIndex: z }
+    : {
+        left: bounds.x,
+        top: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+        zIndex: z,
+      };
   const windowed = !transient && mode !== 'docked' && mode !== 'sheet';
   const canMove = windowed || mode === 'maximized';
   const controls = !transient && mode !== 'sheet';
@@ -308,6 +314,7 @@ export function Modal({
         id={id}
         title={title}
         className={className}
+        style={frameStyle}
         entry={entry}
         active={active}
         present={present}
@@ -344,6 +351,7 @@ function WindowFrame({
   innerRef,
   setInteraction,
   children,
+  style,
 }: {
   id: string;
   title: string;
@@ -360,6 +368,7 @@ function WindowFrame({
   innerRef: React.RefObject<HTMLDivElement | null>;
   setInteraction: (value: { bounds: Rect; preview: SnapTarget | null } | null) => void;
   children: ReactNode;
+  style?: CSSProperties;
 }) {
   const [snapMenu, setSnapMenu] = useState<{ x: number; y: number } | null>(null);
   const interactionCleanup = useRef<(() => void) | null>(null);
@@ -558,6 +567,7 @@ function WindowFrame({
         aria-label={title}
         aria-roledescription={transient ? undefined : 'Window'}
         className={`modal ${transient ? '' : 'docked-panel'} ${className}`}
+        style={style}
         tabIndex={-1}
         inert={navigation}
         aria-hidden={navigation ? true : undefined}
@@ -685,6 +695,52 @@ function WindowFrame({
   );
 }
 
+/** The last element pressed anywhere, so a menu knows which control opened it. */
+let lastPress: { target: Element; at: number } | null = null;
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.target instanceof Element) lastPress = { target: event.target, at: Date.now() };
+    },
+    true,
+  );
+const TRIGGER = 'button, [role="button"], .react-flow__node, [tabindex]:not([tabindex="-1"])';
+
+/** The control a menu was opened from: the element just pressed, or else the focused one. */
+function menuTrigger(previous: HTMLElement | null) {
+  const pressed =
+    lastPress && Date.now() - lastPress.at < 1500 ? lastPress.target.closest(TRIGGER) : null;
+  if (pressed) return pressed;
+  return previous && previous !== document.body ? previous.closest(TRIGGER) : null;
+}
+
+/**
+ * Pressing a menu's own trigger again closes it. The press already dismissed the menu, so
+ * the click (or context menu) that follows must not reopen it.
+ */
+function swallowNextActivation() {
+  const swallow = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    stop();
+  };
+  const stop = () => {
+    window.removeEventListener('click', swallow, true);
+    window.removeEventListener('contextmenu', swallow, true);
+    window.removeEventListener('pointerdown', stop, true);
+    window.removeEventListener('pointercancel', stop, true);
+    window.clearTimeout(timer);
+  };
+  window.addEventListener('click', swallow, true);
+  window.addEventListener('contextmenu', swallow, true);
+  // Only this press's own click is swallowed: a press that never clicks (a touch that
+  // became a scroll) must not eat the next, unrelated one.
+  window.addEventListener('pointerdown', stop, true);
+  window.addEventListener('pointercancel', stop, true);
+  const timer = window.setTimeout(stop, 800);
+}
+
 export function Menu({
   x,
   y,
@@ -746,9 +802,15 @@ export function Menu({
         previous.focus({ preventScroll: true });
     };
   }, [x, y, present]);
+  // Read during the first render, before the menu moves focus to its first item.
+  const [opener] = useState(() => menuTrigger(document.activeElement as HTMLElement | null));
   useEffect(() => {
     if (!present) return;
-    const dismiss = () => close.current();
+    const dismiss = (event: PointerEvent) => {
+      if (opener?.isConnected && event.target instanceof Node && opener.contains(event.target))
+        swallowNextActivation();
+      close.current();
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Tab') {
         e.stopPropagation();
@@ -774,7 +836,7 @@ export function Menu({
       window.removeEventListener('pointerdown', dismiss);
       menu.removeEventListener('keydown', key);
     };
-  }, [present]);
+  }, [present, opener]);
   return createPortal(
     <div
       role={present ? 'menu' : undefined}

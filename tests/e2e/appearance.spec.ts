@@ -107,6 +107,8 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.canvas-area')).toHaveCSS('overflow', 'hidden');
     for (const theme of ['light', 'dark']) {
       await command(page, `Theme: ${theme}`);
+      // Hit-testing goes to the View Transition overlay until the theme swipe finishes.
+      await expect(page.locator('html')).not.toHaveAttribute('data-theme-swipe', 'true');
       const corners = await page.locator('.canvas-area').evaluate((canvas) => {
         const { left, right, top } = canvas.getBoundingClientRect();
         const surround = canvas.parentElement!;

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyOrganization, folderPath, validateOrganization } from '../src/organization';
-import { contextFor } from '../src/graph';
 import type { Board } from '../src/types';
 
 let store: typeof import('../src/store');
@@ -99,7 +98,6 @@ describe('local workspace organization', () => {
     const folder = s.createFolder('Research');
     s.moveBoard(id, folder);
     s.toggleFavorite(id);
-    s.saveTemplate('Reusable plan');
     vi.advanceTimersByTime(350);
     const organization = structuredClone(state().organization);
     vi.resetModules();
@@ -140,62 +138,13 @@ describe('local workspace organization', () => {
     expect(state().organization.folders).toHaveLength(100);
   });
 
-  it('excludes messages by default, preserves layout and notes, and creates independent templates', () => {
-    const s = state();
-    const { source } = savedConversation();
-    const template = s.saveTemplate('Research workflow');
-    const original = structuredClone(state().organization.templates[0]);
-    expect(original.board.nodes.every((n) => n.data.messages.length === 0)).toBe(true);
-    expect(original.board.edges[0].data).toBeUndefined();
-    s.updateNode(source, { title: 'Changed source' });
-    s.useTemplate(template);
-    const copy = structuredClone(board());
-    expect(copy.name).toBe('Research workflow');
-    expect(copy.nodes[0].id).not.toBe(source);
-    expect(copy.nodes[0].data.title).toBe(original.board.nodes[0].data.title);
-    expect(copy.nodes[1].data.contextInclude).toEqual([copy.nodes[0].id]);
-    expect(copy.edges[0].source).toBe(copy.nodes[0].id);
-    expect(copy.annotations?.items[0].id).not.toBe('mark');
-    expect(copy.annotations?.items[0].layerId).toBe(copy.annotations?.layers[0].id);
-    s.useTemplate(template);
-    expect(board().nodes[0].id).not.toBe(copy.nodes[0].id);
-    expect(state().organization.templates[0]).toEqual(original);
-    s.renameTemplate(template, 'New name');
-    s.deleteTemplate(template);
-    expect(state().organization.templates).toHaveLength(0);
-    expect(board().nodes).toHaveLength(3);
-  });
-
-  it('explicitly includes real saved history and historical branch cutoffs when requested', () => {
-    const s = state();
-    savedConversation();
-    const template = s.saveTemplate('With history', true);
-    s.useTemplate(template);
-    expect(board().nodes[0].data.messages).toHaveLength(2);
-    expect(board().edges[0].data?.historyMessageIds).toEqual(['first']);
-    const b = board();
-    expect(contextFor(b.nodes[1].id, b.nodes, b.edges)).toHaveLength(2); // Explicit full-history inclusion.
-  });
-
-  it('blocks saving/using templates while streaming and enforces template limits', () => {
-    const s = state();
-    const id = s.saveTemplate('Template');
-    store.useStore.setState({ streaming: { active: true } });
-    expect(() => s.saveTemplate('Partial')).toThrow('Stop active');
-    expect(() => s.useTemplate(id)).toThrow('Stop active');
-    store.useStore.setState({ streaming: {} });
-    for (let i = 1; i < 50; i++) s.saveTemplate(`Template ${i}`);
-    expect(() => s.saveTemplate('One too many')).toThrow('50 templates');
-  });
-
-  it('backs up and imports independent projects, favorites, templates and all graph IDs', () => {
+  it('backs up and imports independent projects, favorites and all graph IDs', () => {
     const s = state();
     savedConversation();
     const parent = s.createFolder('Research');
     const folder = s.createFolder('Questions', parent);
     s.moveBoard(board().id, folder);
     s.toggleFavorite(board().id);
-    s.saveTemplate('Plan', true);
     const backup = store.workspaceBackup();
     s.importWorkspace(backup);
     const o = state().organization;
@@ -204,8 +153,6 @@ describe('local workspace organization', () => {
     expect(copiedFolder.parentId).not.toBe(parent);
     expect(o.boardFolders[board().id]).toBe(copiedFolder.id);
     expect(o.favoriteBoardIds).toContain(board().id);
-    expect(o.templates[1].id).not.toBe(o.templates[0].id);
-    expect(o.templates[1].board.nodes[0].id).not.toBe(o.templates[0].board.nodes[0].id);
     const legacy = { ...backup, organization: undefined };
     expect(store.validateWorkspaceBackup(legacy).organization).toEqual(emptyOrganization());
   });

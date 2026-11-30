@@ -1156,19 +1156,95 @@ button svg {
   stroke: var(--edge-color, var(--purple));
   stroke-width: 3.75;
   opacity: 1;
-  filter: drop-shadow(
-    0 0 4px color-mix(in srgb, var(--edge-color, var(--purple)) 48%, transparent)
-  );
+}
+/* Resizing: no corner squares. Each edge is an 8px invisible grip centred on the border
+   (wide enough to grab, narrow enough to leave short connections clickable) that shows a short
+   primary pill when hovered or dragged, and each corner is a 16px grip drawn as a bracket
+   that follows the card's rounded corner. The bottom-right bracket stays visible on a
+   selected card as the resize affordance; the others appear on hover. */
+.react-flow__resize-control.line {
+  border: 0;
+  background: transparent;
+}
+.react-flow__resize-control.line.left,
+.react-flow__resize-control.line.right {
+  width: 8px;
+}
+.react-flow__resize-control.line.top,
+.react-flow__resize-control.line.bottom {
+  height: 8px;
+}
+.react-flow__resize-control.line::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 50% auto auto 50%;
+  width: 4px;
+  height: 40px;
+  max-height: 50%;
+  border-radius: 2px;
+  background: var(--primary);
+  opacity: 0;
+  translate: -50% -50%;
+  transition: opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+.react-flow__resize-control.line.top::after,
+.react-flow__resize-control.line.bottom::after {
+  width: 40px;
+  max-width: 50%;
+  height: 4px;
+  max-height: none;
+}
+.react-flow__resize-control.line:hover::after,
+.react-flow__resize-control.line:active::after {
+  opacity: 1;
 }
 .react-flow__resize-control.handle {
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--purple);
-  background: var(--surface);
-  border-radius: 2px;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  z-index: 1;
 }
-.react-flow__resize-control.line {
-  border-color: transparent;
+.react-flow__resize-control.handle::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: 22px;
+  height: 22px;
+  border: 0 solid var(--primary);
+  opacity: 0;
+  transition: opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+.react-flow__resize-control.handle.bottom.right::after {
+  right: 3px;
+  bottom: 3px;
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 24px;
+  opacity: 0.7;
+}
+.react-flow__resize-control.handle.bottom.left::after {
+  left: 3px;
+  bottom: 3px;
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 24px;
+}
+.react-flow__resize-control.handle.top.right::after {
+  right: 3px;
+  top: 3px;
+  border-width: 3px 3px 0 0;
+  border-top-right-radius: 24px;
+}
+.react-flow__resize-control.handle.top.left::after {
+  left: 3px;
+  top: 3px;
+  border-width: 3px 0 0 3px;
+  border-top-left-radius: 24px;
+}
+.react-flow__resize-control.handle:hover::after,
+.react-flow__resize-control.handle:active::after {
+  opacity: 1;
 }
 .react-flow__minimap {
   background: var(--surface);

@@ -165,10 +165,6 @@ test('numbering follows creation order and deleting an inactive canvas preserves
     .getByRole('menu', { name: 'Canvas actions: Second canvas', exact: true })
     .getByRole('menuitem', { name: 'Delete', exact: true })
     .click();
-  await page
-    .getByRole('region', { name: 'Delete canvas', exact: true })
-    .getByRole('button', { name: 'Delete', exact: true })
-    .click();
   await expect(page.getByRole('textbox', { name: 'Canvas name' })).toHaveValue('First canvas');
   await expect(input).toHaveValue('Do not lose this');
   await expect(page.locator('.react-flow__viewport')).toHaveAttribute('style', before!);
@@ -221,9 +217,7 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('Shift+F10');
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    const confirmation = page.getByRole('region', { name: 'Delete canvas', exact: true });
-    await expect(confirmation).toContainText('Second canvas');
-    await confirmation.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Delete canvas' })).toHaveCount(0);
     await expect(first).toHaveAttribute('aria-current', 'page');
     await expect(input).toHaveValue('Keep this rail draft');
     await expect(page.locator('.react-flow__viewport')).toHaveAttribute('style', transform!);
@@ -232,7 +226,7 @@ for (const width of [1440, 390]) {
 }
 
 for (const width of [1440, 390]) {
-  test(`canvas-menu deletion respects unsaved provider drafts and confirmation cancellation at ${width}px`, async ({
+  test(`canvas-menu deletion is immediate and keeps unsaved provider drafts at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 960 });
@@ -246,13 +240,9 @@ for (const width of [1440, 390]) {
     const second = page.getByRole('button', { name: 'Second canvas', exact: true });
     await second.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    const confirmation = page.getByRole('region', { name: 'Delete canvas', exact: true });
-    await expect(confirmation).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Delete canvas' })).toHaveCount(0);
     await expect(page.getByRole('alert', { name: 'Unsaved changes' })).toHaveCount(0);
-    await expect(panel.getByLabel('API key', { exact: true })).toHaveValue('unsaved-menu-fixture');
-    await expect(confirmation).toContainText('Second canvas');
-    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(second).toBeVisible();
+    await expect(second).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'First canvas', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
@@ -452,45 +442,32 @@ test('touch long-press opens canvas actions without switching canvases or activa
   }
 });
 
-for (const kind of ['template', 'snapshot'] as const) {
-  test(`${kind} drafts stay pinned to their source canvas while the docked panel stays open`, async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await command(page, kind === 'template' ? 'Canvas templates' : 'Backups & snapshots');
-    const panel = page.getByRole('region', {
-      name: kind === 'template' ? 'Canvas templates' : 'Backups & snapshots',
-      exact: true,
-    });
-    const input = panel.getByRole('textbox', {
-      name: kind === 'template' ? 'Template name' : 'Snapshot name for First canvas',
-      exact: true,
-    });
-    await input.fill('Keep this source draft');
-    await page.getByRole('button', { name: 'Second canvas', exact: true }).click();
-    await expect(input).toHaveValue('Keep this source draft');
-    const save = panel.getByRole('button', {
-      name: kind === 'template' ? 'Save template' : 'Save snapshot',
-      exact: true,
-    });
-    await expect(save).toBeDisabled();
-    await panel.getByRole('button', { name: 'Return to source canvas', exact: true }).click();
-    await expect(input).toHaveValue('Keep this source draft');
-    await expect(save).toBeEnabled();
-    await save.click();
-    await expect(input).toHaveValue('');
-    await expect
-      .poll(() =>
-        page.evaluate((type) => {
-          const key = type === 'template' ? 'branchboard.workspace.v1' : 'branchboard.snapshots.v1';
-          const saved = JSON.parse(localStorage.getItem(key) || 'null');
-          const entries = type === 'template' ? saved?.organization?.templates : saved;
-          return entries?.find(
-            (entry: { name: string; board: { nodes: unknown[] } }) =>
-              entry.name === 'Keep this source draft',
-          )?.board.nodes.length;
-        }, kind),
-      )
-      .toBe(2);
-  });
-}
+test('snapshot drafts stay pinned to their source canvas while the docked panel stays open', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await command(page, 'Backups & snapshots');
+  const panel = page.getByRole('region', { name: 'Backups & snapshots', exact: true });
+  const input = panel.getByRole('textbox', { name: 'Snapshot name for First canvas', exact: true });
+  await input.fill('Keep this source draft');
+  await page.getByRole('button', { name: 'Second canvas', exact: true }).click();
+  await expect(input).toHaveValue('Keep this source draft');
+  const save = panel.getByRole('button', { name: 'Save snapshot', exact: true });
+  await expect(save).toBeDisabled();
+  await panel.getByRole('button', { name: 'Return to source canvas', exact: true }).click();
+  await expect(input).toHaveValue('Keep this source draft');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(input).toHaveValue('');
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('branchboard.snapshots.v1') || 'null');
+        return saved?.find(
+          (entry: { name: string; board: { nodes: unknown[] } }) =>
+            entry.name === 'Keep this source draft',
+        )?.board.nodes.length;
+      }),
+    )
+    .toBe(2);
+});

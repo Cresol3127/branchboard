@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { Bug, CheckCircle2, Github } from 'lucide-react';
 import { useStore } from '../store';
 import { Modal } from './ui';
 import { useWorkspacePanels } from '../workspacePanels';
@@ -520,28 +520,97 @@ export function Help({ onClose }: { onClose: () => void }) {
           <div className="help-guide">
             <section>
               <span>01</span>
-              <h3>Capture a thought</h3>
+              <h3>Connect a model</h3>
               <p>
-                Add a conversation or note. Choose a connected model in the message bar, then write
-                your first message.
+                Open Models in the sidebar and add an API key for a provider. Keys are kept by the
+                local server, never in the browser. Pick the model for each message from the message
+                bar.
               </p>
             </section>
             <section>
               <span>02</span>
-              <h3>Connect your ideas</h3>
+              <h3>Ask your first question</h3>
               <p>
-                Connections are automatic. Branch from a card, drop a card near another card’s right
-                edge, or select two cards and choose Merge selected parents. History is inherited,
-                not copied.
+                Type in the message bar and press Enter. Every question becomes a card on the
+                canvas, and the answer streams into it. Press / to jump to the message bar from
+                anywhere.
               </p>
             </section>
             <section>
               <span>03</span>
-              <h3>Make room to explore</h3>
+              <h3>Branch instead of scrolling</h3>
               <p>
-                Drag a card’s surface to move it. Use Focus conversation to read, Fit canvas for the
-                overview. Touch-scroll inside content; drag a card’s quiet surface to move.
+                Each card holds one question. Select an answered card and ask again to branch from
+                it: the new card inherits that card&rsquo;s history, so you can explore alternatives
+                side by side. You can also branch from any single message, or drop a card near
+                another card&rsquo;s right edge to branch from it (Shift-drag only moves).
               </p>
+            </section>
+            <section>
+              <span>04</span>
+              <h3>Merge ideas</h3>
+              <p>
+                Select two cards (Shift-click) and ask in the message bar to merge them: the new
+                card sees both histories. A note connected to a conversation becomes part of its
+                context.
+              </p>
+            </section>
+            <section>
+              <span>05</span>
+              <h3>Find anything</h3>
+              <p>
+                Press Ctrl / ⌘ K or the search bar to search canvases, cards and saved messages in
+                one place. Start with &ldquo;&gt;&rdquo; to list commands only.
+              </p>
+            </section>
+            <section>
+              <span>06</span>
+              <h3>Arrange the canvas</h3>
+              <p>
+                Drag a card&rsquo;s surface to move it and drag its edges or corners to resize. Hold
+                Space and drag to pan, scroll or pinch to zoom, and use Fit canvas or Auto-arrange
+                to tidy up. Right-click a card or the canvas for more actions.
+              </p>
+            </section>
+            <section>
+              <span>07</span>
+              <h3>Organize and keep your work</h3>
+              <p>
+                Group canvases into projects and folders, and star favorites. Canvases are saved in
+                this browser: take snapshots, export Markdown, PNG or PDF, and keep a workspace
+                backup before switching browsers. Import ChatGPT or Claude exports from Workspace
+                tools.
+              </p>
+            </section>
+            <section className="help-contribute" aria-labelledby="help-contribute-title">
+              <span>
+                <Github size={16} aria-hidden="true" />
+              </span>
+              <h3 id="help-contribute-title">Contribute or report a bug</h3>
+              <p>
+                Branchboard is open source. Found a bug or have an idea? Open an issue with the
+                steps to reproduce it, what you expected and a screenshot if you can. To contribute,
+                fork the repository, run <code>npm install</code> and <code>npm run dev</code>, and
+                open a pull request with tests for your change.
+              </p>
+              <div className="help-links">
+                <a
+                  href="https://github.com/Cresol3127/branchboard/issues/new"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Bug size={16} aria-hidden="true" />
+                  Report a bug
+                </a>
+                <a
+                  href="https://github.com/Cresol3127/branchboard"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Github size={16} aria-hidden="true" />
+                  View on GitHub
+                </a>
+              </div>
             </section>
             <p className="muted">
               Canvases are saved in this browser. Export a workspace backup before changing browsers

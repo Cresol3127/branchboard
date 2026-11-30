@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Background,
   BackgroundVariant,
@@ -12,12 +13,12 @@ import {
   getViewportForBounds,
   NodeToolbar,
   Position,
+  type Edge,
   type XYPosition,
 } from '@xyflow/react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Blocks,
   ChevronLeft,
   Bot,
   FolderOpen,
@@ -54,7 +55,7 @@ import {
 import { absolutePosition, canConnect } from './graph';
 import { edgeFamilyColors } from './families';
 import { nodeLabel } from './nodeLabel';
-import { useWorkspacePanels, type PanelKind } from './workspacePanels';
+import { closeWorkspacePanel, useWorkspacePanels, type PanelKind } from './workspacePanels';
 import { WorkspacePanelHost } from './components/WorkspacePanelHost';
 import { CanvasListItem } from './components/CanvasListItem';
 import { CanvasActionsMenu } from './components/CanvasActionsMenu';
@@ -104,6 +105,12 @@ function download(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Stable on purpose: React Flow copies this prop into its store whenever its identity
+ * changes, which would overwrite the options of a queued `flow.fitView(...)` call.
+ */
+const DEFAULT_FIT_VIEW = { padding: 0.2, maxZoom: 0.9 };
+
 function Workspace() {
   useModelDiscovery();
   const state = useStore(),
@@ -132,7 +139,7 @@ function Workspace() {
   );
   const [backups, setBackups] = useState(false);
   const [conversationImport, setConversationImport] = useState(false);
-  const [library, setLibrary] = useState<'projects' | 'templates' | null>(null);
+  const [library, setLibrary] = useState<'projects' | null>(null);
   const [folderFilter, setFolderFilter] = useState('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const { folders, boardFolders, favoriteBoardIds } = state.organization;
@@ -162,6 +169,22 @@ function Workspace() {
     }
   });
   const [dark, setDark] = useState(false);
+  /**
+   * Theme changes sweep across the screen: a View Transition snapshots the old theme and
+   * wipes the new one in from the left. Without the API, or with reduced motion, it is
+   * an instant switch.
+   */
+  const changeTheme = (next: Theme) => {
+    if (next === theme) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduced) {
+      setTheme(next);
+      return;
+    }
+    document.documentElement.dataset.themeSwipe = 'true';
+    const transition = document.startViewTransition(() => flushSync(() => setTheme(next)));
+    void transition.finished.finally(() => delete document.documentElement.dataset.themeSwipe);
+  };
   const appearance = useAppearance();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -238,6 +261,55 @@ function Workspace() {
   const edgeFamilies = useMemo(
     () => edgeFamilyColors(board.nodes, board.edges),
     [board.nodes, board.edges],
+  );
+  // React Flow re-renders a card or edge whenever its object identity changes. Reuse the
+  // render objects of everything that did not change, so a drag frame re-renders only the
+  // moved card and its edges instead of the whole canvas.
+  const flowNodeCache = useRef(new WeakMap<BoardNode, BoardNode>());
+  const flowNodes = useMemo(
+    () =>
+      board.nodes.map((n) => {
+        const className = [
+          textSelection ? 'nopan' : '',
+          related.has(n.id) && !n.selected ? 'related-node' : '',
+        ].join(' ');
+        const cached = flowNodeCache.current.get(n);
+        if (cached?.className === className) return cached;
+        const node = { ...n, dragHandle: undefined, className };
+        flowNodeCache.current.set(n, node);
+        return node;
+      }),
+    [board.nodes, related, textSelection],
+  );
+  const flowEdgeCache = useRef(new WeakMap<Edge, Edge>());
+  const flowEdges = useMemo(
+    () =>
+      board.edges.map((edge) => {
+        const family = edgeFamilies.get(edge.id) || 'sage';
+        const className = [
+          `family-${family}`,
+          related.has(edge.source) && related.has(edge.target) ? 'related-edge' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const cached = flowEdgeCache.current.get(edge);
+        if (cached?.className === className) return cached;
+        const rendered: Edge = {
+          ...edge,
+          // Render-only: stored edges and backups keep their original schema.
+          type: 'center',
+          className,
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            width: 12,
+            height: 12,
+            color: `var(--branch-${family})`,
+          },
+        };
+        flowEdgeCache.current.set(edge, rendered);
+        return rendered;
+      }),
+    [board.edges, edgeFamilies, related],
   );
   const selectedEdge = board.edges.find((edge) => edge.selected);
   const fit = useCallback(() => {
@@ -551,6 +623,14 @@ function Workspace() {
     open();
     focusPanel(kind);
   };
+  /** Sidebar buttons toggle: pressing one again closes its open panel (drafts still guarded). */
+  const togglePanel = (kind: PanelKind, open: () => void) => {
+    const entry = Object.values(useWorkspacePanels.getState().entries).find(
+      (candidate) => candidate.kind === kind && !candidate.closing,
+    );
+    if (entry) closeWorkspacePanel(entry.id);
+    else open();
+  };
   const openModels = () => {
     useStore.setState({ modelsOpen: true });
     focusPanel('models');
@@ -589,7 +669,6 @@ function Workspace() {
     },
     { label: 'New canvas', run: state.newBoard },
     { label: 'Projects & folders', run: () => openPanel('library', () => setLibrary('projects')) },
-    { label: 'Canvas templates', run: () => openPanel('library', () => setLibrary('templates')) },
     {
       label: favoriteBoardIds.includes(board.id)
         ? 'Unfavorite current canvas'
@@ -666,12 +745,12 @@ function Workspace() {
     },
     ...(['light', 'dark', 'system'] as const).map((value) => ({
       label: `Theme: ${value}`,
-      run: () => setTheme(value),
+      run: () => changeTheme(value),
       available: value !== theme,
     })),
     {
       label: 'Delete current canvas',
-      run: () => confirmDeleteBoard(board.id),
+      run: () => deleteCanvas(board.id),
     },
     ...state.boards
       .filter((b) => b.id !== board.id)
@@ -725,23 +804,20 @@ function Workspace() {
       });
     }
   }
-  function confirmDeleteBoard(id: string) {
-    const target = state.boards.find((b) => b.id === id);
-    if (!target) return;
-    useWorkspacePanels.setState({
-      confirmation: {
-        title: 'Delete canvas',
-        description: `Delete “${target.name}” and its conversations? ${target.nodes.some((n) => state.streaming[n.id]) ? 'Its active generations will stop. ' : ''}Export a backup first if you need it.`,
-        run: () => useStore.getState().deleteBoard(id),
-      },
-    });
+  /** Deletes immediately; snapshots and workspace backups remain the recovery path. */
+  function deleteCanvas(id: string) {
+    if (!state.boards.some((b) => b.id === id)) return;
+    const name = state.boards.find((b) => b.id === id)?.name || 'Untitled canvas';
+    useStore.getState().deleteBoard(id);
+    useStore.setState({ toast: `Deleted “${name}”.` });
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         if (!document.querySelector('[role="dialog"]')) {
           e.preventDefault();
-          openPalette();
+          // The shortcut toggles, like pressing the search bar's own control again.
+          setLauncher((open) => (open ? null : 'all'));
         }
         return;
       }
@@ -835,7 +911,11 @@ function Workspace() {
               <span className="project-icon">
                 <FolderOpen size={17} />
               </span>
-              <button onClick={() => openPanel('library', () => setLibrary('projects'))}>
+              <button
+                onClick={() =>
+                  togglePanel('library', () => openPanel('library', () => setLibrary('projects')))
+                }
+              >
                 Projects & folders
               </button>
             </div>
@@ -863,10 +943,6 @@ function Workspace() {
                 <Star size={14} />
                 Favorites
               </button>
-              <button onClick={() => openPanel('library', () => setLibrary('templates'))}>
-                <Blocks size={14} />
-                Templates
-              </button>
             </div>
           </div>
           <nav aria-label="Boards">
@@ -887,7 +963,11 @@ function Workspace() {
             )}
           </nav>
           <div className="sidebar-bottom">
-            <button aria-label="Models" title="Models" onClick={openModels}>
+            <button
+              aria-label="Models"
+              title="Models"
+              onClick={() => togglePanel('models', openModels)}
+            >
               <Bot size={18} />
               <span>Models</span>
             </button>
@@ -905,12 +985,16 @@ function Workspace() {
             <button
               aria-label="Tips & shortcuts"
               title="Tips & shortcuts"
-              onClick={() => openPanel('help', () => setHelp(true))}
+              onClick={() => togglePanel('help', () => openPanel('help', () => setHelp(true)))}
             >
               <HelpCircle size={17} />
               <span>Tips & shortcuts</span>
             </button>
-            <button aria-label="Settings" title="Settings" onClick={openSettings}>
+            <button
+              aria-label="Settings"
+              title="Settings"
+              onClick={() => togglePanel('settings', openSettings)}
+            >
               <SettingsIcon size={17} />
               <span>Settings</span>
             </button>
@@ -948,7 +1032,7 @@ function Workspace() {
           <div className="header-right">
             <IconButton
               label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              onClick={() => setTheme(dark ? 'light' : 'dark')}
+              onClick={() => changeTheme(dark ? 'light' : 'dark')}
             >
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </IconButton>
@@ -1048,41 +1132,15 @@ function Workspace() {
             <ReactFlow<BoardNode>
               key={board.id}
               onInit={() => setReadyBoardId(board.id)}
-              nodes={board.nodes.map((n) => ({
-                ...n,
-                dragHandle: undefined,
-                className: [
-                  textSelection ? 'nopan' : '',
-                  related.has(n.id) && !n.selected ? 'related-node' : '',
-                ].join(' '),
-              }))}
-              edges={board.edges.map((edge) => {
-                const family = edgeFamilies.get(edge.id) || 'sage';
-                return {
-                  ...edge,
-                  // Render-only: stored edges and backups keep their original schema.
-                  type: 'center',
-                  className: [
-                    `family-${family}`,
-                    related.has(edge.source) && related.has(edge.target) ? 'related-edge' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
-                  markerEnd: {
-                    type: MarkerType.ArrowClosed,
-                    width: 12,
-                    height: 12,
-                    color: `var(--branch-${family})`,
-                  },
-                };
-              })}
+              nodes={flowNodes}
+              edges={flowEdges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               onNodesChange={state.nodesChange}
               onEdgesChange={state.edgesChange}
               nodesConnectable={false}
               defaultViewport={board.viewport}
-              fitViewOptions={{ padding: 0.2, maxZoom: 0.9 }}
+              fitViewOptions={DEFAULT_FIT_VIEW}
               minZoom={0.15}
               maxZoom={2}
               snapToGrid={grid}
@@ -1287,13 +1345,6 @@ function Workspace() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => actions.find((a) => a.label === 'Canvas templates')?.run()}
-                >
-                  <Blocks size={18} aria-hidden="true" />
-                  Start from a template
-                </button>
-                <button
-                  type="button"
                   onClick={() => actions.find((a) => a.label === 'Import conversations')?.run()}
                 >
                   <ArrowUpFromLine size={18} aria-hidden="true" />
@@ -1346,7 +1397,7 @@ function Workspace() {
             key={canvasMenu.boardId}
             {...canvasMenu}
             onClose={() => setCanvasMenu(null)}
-            onDelete={() => confirmDeleteBoard(canvasMenu.boardId)}
+            onDelete={() => deleteCanvas(canvasMenu.boardId)}
           />
         )}
       </Presence>
@@ -1421,7 +1472,7 @@ function Workspace() {
       />
       <Presence>{state.modelsOpen && <ModelsPanel />}</Presence>
       <Presence>
-        {state.settingsOpen && <SettingsPanel theme={theme} onThemeChange={setTheme} />}
+        {state.settingsOpen && <SettingsPanel theme={theme} onThemeChange={changeTheme} />}
       </Presence>
       <Presence>
         {conversationImport && <ConversationImport onClose={() => setConversationImport(false)} />}
@@ -1435,11 +1486,7 @@ function Workspace() {
           />
         )}
       </Presence>
-      <Presence>
-        {library && (
-          <WorkspaceLibrary key={library} section={library} onClose={() => setLibrary(null)} />
-        )}
-      </Presence>
+      <Presence>{library && <WorkspaceLibrary onClose={() => setLibrary(null)} />}</Presence>
       <Presence>
         {backups && (
           <Backups

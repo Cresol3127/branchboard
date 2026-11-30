@@ -124,7 +124,7 @@ test('historical branching uses only chosen turns, remains live, undoes, and per
   await expect(page.getByRole('button', { name: 'Inspect AI context' })).toHaveCount(0);
 });
 
-test('snapshots survive reload and canvas deletion, restore a new copy and confirm deletion safely', async ({
+test('snapshots survive reload and canvas deletion, restore a new copy and confirm snapshot deletion safely', async ({
   page,
 }) => {
   await page.goto('/');
@@ -135,10 +135,6 @@ test('snapshots survive reload and canvas deletion, restore a new copy and confi
   await expect(dialog.getByRole('region', { name: 'Snapshot Before revision' })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await command(page, 'Delete current canvas');
-  await page
-    .getByRole('region', { name: 'Delete canvas', exact: true })
-    .getByRole('button', { name: 'Delete', exact: true })
-    .click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('branchboard.workspace.v1')))
     .not.toContain('Branch review');

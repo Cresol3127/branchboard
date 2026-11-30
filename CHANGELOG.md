@@ -9,11 +9,22 @@ sources; original v1.1–v1.5 release dates are unknown.
 - Redesign in Material 3 Expressive with a Gemini-like feel: Google Sans Flex (bundled),
   M3 shape, elevation, state and type tokens, a pill composer with the text field first and a
   strong send button, prompt bubbles and an assistant marker in cards, M3 floating toolbars,
-  a gradient ring on streaming cards and an empty-canvas greeting with assist chips. The
+  a primary-colour ring on streaming cards and an empty-canvas greeting with assist chips. The
   logo keeps its sage identity on every palette; sage remains the default palette.
 - One launcher replaces the command palette and the saved-content search window: actions,
-  canvases, cards and messages/notes in one list above a bottom search field; `>` narrows to
-  commands.
+  canvases, cards and messages/notes in one list. It expands out of the header search bar as
+  an M3 docked search view no wider than the bar (the field keeps the bar's place, results
+  drop below, a press outside or Ctrl / ⌘ K closes it); `>` narrows to commands.
+- Menus, the model picker, the launcher and dialogs share one popup style. Pressing the
+  control that opened a menu or sidebar panel again closes it.
+- Theme changes swipe across the screen. Dark-mode cards
+  and the launcher use the same tone as the search bar instead of a lighter one.
+- Resizing uses wide edge grips with a hover pill and rounded corner brackets instead of
+  small corner squares.
+- Smoother dragging: cards, the message bar and the token island no longer re-render on
+  every drag frame.
+- Tips & shortcuts has a fuller Getting started guide and a section on reporting bugs and
+  contributing on GitHub.
 - New branches and merged cards take the next free slot in their row instead of being pushed
   behind another card.
 

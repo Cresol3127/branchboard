@@ -8,6 +8,7 @@ import './material.css';
 import './workspace.css';
 import './motion.css';
 import './launcher.css';
+import './popups.css';
 import App from './App';
 import { applyAppearance } from './appearance';
 import { installMotionTokens } from './motion';

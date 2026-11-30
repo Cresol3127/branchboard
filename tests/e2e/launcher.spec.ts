@@ -76,6 +76,28 @@ test('one launcher finds actions, cards and content; ">" narrows to commands', a
   await expect(opener).toBeFocused();
 });
 
+test('the launcher opens from the header search bar at its width and closes on an outside press', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const opener = page.getByRole('button', { name: 'Search', exact: true });
+  const bar = (await opener.boundingBox())!;
+  await opener.click();
+  const launcher = page.getByRole('region', { name: 'Command palette', exact: true });
+  const field = (await launcher.locator('.launcher-field').boundingBox())!;
+  const view = (await launcher.boundingBox())!;
+  // The field takes the bar's place; the view keeps the bar's width and drops results below.
+  expect(Math.abs(field.y - bar.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(field.height - bar.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(view.x - bar.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(view.width - bar.width)).toBeLessThanOrEqual(1);
+  expect(view.height).toBeGreaterThan(bar.height * 3);
+
+  await page.mouse.click(view.x + view.width / 2, view.y + view.height + 40);
+  await expect(launcher).toHaveCount(0);
+});
+
 test('the empty-canvas greeting chips each perform their action', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -86,10 +108,6 @@ test('the empty-canvas greeting chips each perform their action', async ({ page 
 
   await greeting.getByRole('button', { name: 'Ask a question' }).click();
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused();
-
-  await greeting.getByRole('button', { name: 'Start from a template' }).click();
-  await expect(page.getByRole('region', { name: 'Canvas templates' })).toBeVisible();
-  await page.keyboard.press('Escape');
 
   await greeting.getByRole('button', { name: 'Import conversations' }).click();
   await expect(page.getByRole('region', { name: 'Import conversations' })).toBeVisible();

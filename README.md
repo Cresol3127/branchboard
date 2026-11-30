@@ -11,7 +11,7 @@ work with multiple AI providers from one workspace. Your boards are stored in yo
 - Compare selected conversations with provider-reported or estimated token counts.
 - Organize chats and notes on an infinite canvas with automatic family-colored connections.
 - Dock, resize, float, snap, and maximize workspace panels.
-- Use Markdown notes, annotations, projects, templates, search, and undo/redo.
+- Use Markdown notes, annotations, projects, search, and undo/redo.
 - Import conversations and export boards as JSON, Markdown, PNG, or PDF.
 - Choose per-conversation models and customize light and dark UI palettes.
 
