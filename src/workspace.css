@@ -1,24 +1,14 @@
 /* Docked workspace and quiet canvas. No rule here changes graph coordinates. */
 /* Dynamic Island floating window at top-center of the canvas */
 .token-island {
-  position: absolute;
-  z-index: 25;
   top: 10px;
   left: 50%;
   right: auto;
   translate: -50% 0;
-  display: flex;
   flex-direction: column;
-  overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line) 70%);
   border-radius: 24px;
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   color: var(--text);
-  box-shadow:
-    0 4px 8px 3px rgb(0 0 0 / 0.15),
-    0 1px 3px rgb(0 0 0 / 0.3);
   transition:
     border-radius var(--motion-effects-default) var(--ease-effects-default),
     box-shadow var(--motion-effects-default) var(--ease-effects-default);
@@ -38,12 +28,12 @@
 }
 
 .token-island.token-island-collapsed {
-  width: auto !important;
+  width: auto;
   min-width: 360px;
   max-width: min(680px, calc(100% - 32px));
-  height: 48px !important;
-  max-height: 48px !important;
-  border-radius: 9999px !important;
+  height: 48px;
+  max-height: 48px;
+  border-radius: var(--md-sys-shape-corner-full);
   box-shadow:
     0 2px 6px 2px rgb(0 0 0 / 0.15),
     0 1px 2px rgb(0 0 0 / 0.3);
@@ -488,10 +478,6 @@
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--primary);
 }
-.token-row-indent {
-  padding-left: 12px !important;
-  border-left: 2px solid color-mix(in srgb, var(--line) 80%, transparent);
-}
 .token-comparison-rows {
   margin: 0;
   padding: 0 16px;
@@ -511,10 +497,15 @@
 .token-comparison-rows li.token-row-interactive:hover {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.token-comparison-rows li.token-row-active {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface)) !important;
-  border-left: 3px solid var(--primary) !important;
-  padding-left: 10px !important;
+/* Indent, then active: equal specificity, so source order lets active win over both. */
+.token-comparison-rows li.token-row-interactive.token-row-indent {
+  padding-left: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.token-comparison-rows li.token-row-interactive.token-row-active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border-left: 3px solid var(--primary);
+  padding-left: 10px;
 }
 .token-row-heading {
   display: flex;
@@ -574,8 +565,7 @@
 .token-island-details {
   padding: 0 16px 16px;
 }
-.token-island-details p,
-.token-row-detail {
+.token-island-details p {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
@@ -626,9 +616,13 @@
   }
 }
 .workspace {
+  height: calc(100dvh - 2 * var(--window-inset));
   position: relative;
 }
 .workspace-header {
+  z-index: 5;
+  justify-content: space-between;
+  align-items: center;
   position: relative;
 }
 .workspace-header[data-search-layout='centered'] .header-search {
@@ -661,31 +655,17 @@
   display: none;
 }
 .workspace-panel-host {
-  position: relative;
   flex: 0 0 0;
   width: 0;
   min-width: 0;
-  background: transparent;
   border: 0;
-  z-index: 8;
   pointer-events: none;
-  overflow: visible;
-}
-.workspace-panel-host[data-docked='true'] {
-  flex-basis: 360px;
-  width: 360px;
 }
 .workspace-panel-content {
-  position: fixed;
-  display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   pointer-events: auto;
-  background: transparent;
-  overflow: visible;
-  --window-surface: var(--app-bg);
-  --window-pad: 24px 20px;
 }
 .workspace-panel-content[data-mode='docked'] {
   background: var(--app-bg);
@@ -734,7 +714,7 @@
   width: min(570px, 100%);
   max-height: min(85dvh, calc(100dvh - 48px));
 }
-.workspace-panel-content[data-mode='transient'] > .modal:not(.command-palette) {
+.workspace-panel-content[data-mode='transient'] > .modal:not(.launcher) {
   width: min(520px, 100%);
 }
 .workspace-panel-content > .docked-panel {
@@ -755,10 +735,13 @@
   animation: none;
 }
 .workspace-panel-content > .docked-panel > header {
+  /* M3 medium top app bar behaviour: a title that fits shares the row with the actions;
+     a longer one keeps a single line and the actions move to a row above it. */
   display: flex;
+  flex-wrap: wrap-reverse;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
   flex-shrink: 0;
   position: sticky;
   top: -24px;
@@ -773,7 +756,13 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
+  max-width: 100%;
+  flex: 1 0 auto;
+}
+.panel-title h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .panel-drag-handle {
   height: 44px;
@@ -804,6 +793,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-left: auto;
   margin-right: -6px;
   flex-shrink: 0;
 }
@@ -890,15 +880,12 @@
   cursor: nesw-resize;
 }
 .window-snap-preview {
-  position: fixed;
-  z-index: 450;
   pointer-events: none;
   border: 2px solid var(--accent);
   border-radius: 20px;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .canvas-area {
+  position: relative;
   margin-left: var(--canvas-inset-left, 0);
   margin-right: var(--canvas-inset-right, 0);
   margin-top: var(--canvas-inset-top, 0);
@@ -965,9 +952,6 @@ html[data-window-interacting='true'] *::after {
   visibility: hidden;
   pointer-events: none;
 }
-.workspace-panel-content .command-results button {
-  min-height: 48px;
-}
 .canvas-number {
   width: 24px;
   flex: 0 0 24px;
@@ -976,7 +960,7 @@ html[data-window-interacting='true'] *::after {
   color: var(--muted);
 }
 .workspace-sidebar .board-link > .canvas-number {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 24px;
@@ -988,15 +972,8 @@ html[data-window-interacting='true'] *::after {
 .react-flow__nodesselection-rect {
   pointer-events: none;
 }
-.board-tools > .add-conversation {
-  width: auto;
-  padding-inline: 14px;
-}
 .board-tools > .add-conversation span {
   display: inline;
-}
-.board-row {
-  position: relative;
 }
 .workspace-sidebar nav {
   overflow-x: hidden;
@@ -1038,6 +1015,9 @@ html[data-window-interacting='true'] *::after {
   overflow-wrap: anywhere;
 }
 .board-tools {
+  z-index: 4;
+  align-items: center;
+  position: absolute;
   left: auto;
   right: 16px;
   top: 16px;
@@ -1045,18 +1025,18 @@ html[data-window-interacting='true'] *::after {
   padding: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
-  border-radius: 24px;
+  border-radius: var(--md-sys-shape-corner-full);
 }
 .board-tools > .add-conversation {
+  padding-inline: 14px;
+  width: auto;
   order: 1;
 }
 .board-tools > .icon-button {
   order: 2;
 }
 .creation-extra {
-  display: flex;
   order: 0;
-  gap: 2px;
 }
 .creation-extra[hidden] {
   display: none;
@@ -1286,6 +1266,13 @@ html[data-window-interacting='true'] *::after {
   margin-top: 16px;
 }
 :root {
+  --radius-small: 8px;
+  --blue: var(--surface);
+  --rose: var(--surface);
+  --sage: var(--surface);
+  --note: var(--surface);
+  --purple: var(--primary);
+  text-rendering: optimizeLegibility;
   --palette-focus: var(--primary);
   --palette-hover: var(--md-sys-color-surface-container-high);
   --palette-selection: var(--accent);
@@ -1332,6 +1319,8 @@ html[data-window-interacting='true'] *::after {
   grid-column: 1 / -1;
 }
 .model-menu-footer {
+  justify-content: space-between;
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1377,16 +1366,6 @@ select:not([multiple]):not([size]):disabled {
   background: var(--md-sys-color-surface-container-high, #2b2c2f);
 }
 /* "Branching from" label in the message bar (one question per card). */
-.composer-branching {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  color: var(--primary);
-  font-size: var(--md-type-label-medium, 12px);
-  font-weight: 500;
-  white-space: nowrap;
-}
 /* Selection bar: labelled actions floating above a multi-card selection. */
 .selection-bar > [role='toolbar'] {
   display: flex;
@@ -1421,4 +1400,86 @@ select:not([multiple]):not([size]):disabled {
 }
 .selection-bar button.primary-action:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+/* Empty canvas: a calm greeting with one expressive moment (the gradient word). */
+.canvas-greeting {
+  position: absolute;
+  inset: 0 0 calc(var(--composer-height, 120px) + 48px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+  animation:
+    motion-fade-in var(--motion-effects-slow) var(--ease-effects-slow),
+    motion-rise var(--motion-spatial-slow) var(--ease-spatial-slow);
+}
+.canvas-greeting h2 {
+  max-width: 18ch;
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant, var(--muted));
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 450;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+.canvas-greeting .ai-text {
+  background: var(--ai-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.canvas-greeting p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--md-type-body-large);
+}
+.greeting-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  pointer-events: auto;
+}
+/* M3 assist chips: 32px visual height inside a 44px target. */
+.greeting-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--md-sys-color-outline-variant, var(--line));
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest, var(--surface));
+  color: var(--text);
+  font-size: var(--md-type-label-large);
+  font-weight: 500;
+}
+.greeting-chips button svg {
+  color: var(--primary);
+}
+.greeting-chips button:hover {
+  background: color-mix(
+    in srgb,
+    var(--text) var(--md-sys-state-hover),
+    var(--md-sys-color-surface-container-lowest, var(--surface))
+  );
+}
+@media (max-width: 819px) {
+  .canvas-greeting p {
+    display: none;
+  }
+}
+/* Expanded tools wrap to two rows on narrow screens: a full pill would distort, so use the
+   extra-large shape there. Single-row toolbars keep the full shape. */
+@media (max-width: 819px) {
+  .board-tools[data-expanded='true'] {
+    border-radius: var(--md-sys-shape-corner-extra-large);
+  }
 }

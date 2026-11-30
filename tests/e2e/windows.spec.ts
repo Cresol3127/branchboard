@@ -79,7 +79,8 @@ test('docked and snapped windows move the canvas to the opposite half', async ({
   await snap(page, 'Models', 'top');
   const top = await outerBox(page, 'Models');
   const afterTop = await canvasBox(page);
-  expect(top.y).toBeCloseTo(80, 0);
+  // The M3 small top app bar is 64px tall; snapped windows start right below it.
+  expect(top.y).toBeCloseTo(64, 0);
   expect(top.width).toBeGreaterThan(1000);
   expect(afterTop.y).toBeGreaterThanOrEqual(top.y + top.height - 2);
 
@@ -99,9 +100,9 @@ test('docked and snapped windows move the canvas to the opposite half', async ({
   const maximized = await outerBox(page, 'Models');
   expect(maximized).toMatchObject({
     x: sidebarWidth,
-    y: 80,
+    y: 64,
     width: 1440 - sidebarWidth,
-    height: 880,
+    height: 896,
   });
   await region(page, 'Models').getByRole('button', { name: 'Restore window' }).click();
   await expect.poll(() => mode(page, 'Models')).toBe('snap-left');
@@ -149,7 +150,7 @@ test('windows resize, raise, dock, persist layout and reset', async ({ page }) =
   expect(stored.panels.models.mode).toBe('floating');
   expect(stored.panels.models.bounds).toEqual({
     x: Math.round(moved.x - 256),
-    y: Math.round(moved.y - 80),
+    y: Math.round(moved.y - 64),
     width: Math.round(moved.width),
     height: Math.round(moved.height),
   });
@@ -226,7 +227,7 @@ test('dragging to an edge and keyboard controls snap without losing the window',
   await expect(preview).toBeVisible();
   const previewBox = await box(preview);
   expect(previewBox.x).toBeGreaterThan(800);
-  expect(previewBox.y).toBeCloseTo(80, 0);
+  expect(previewBox.y).toBeCloseTo(64, 0);
   await page.mouse.up();
   await expect.poll(() => mode(page, 'Models')).toBe('snap-right');
   const snapped = await outerBox(page, 'Models');

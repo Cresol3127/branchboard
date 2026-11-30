@@ -97,7 +97,7 @@ test('canvas loads, pans, zooms and exposes working navigation', async ({ page }
   await page
     .getByRole('combobox', { name: 'Search commands and nodes' })
     .fill('possibility-no-match');
-  await expect(page.getByText('No matching commands or nodes.')).toBeVisible();
+  await expect(page.getByText('No matching commands, cards or content.')).toBeVisible();
   await page.keyboard.press('Escape');
   await command(page, 'Keyboard shortcuts & help');
   await expect(page.getByRole('region', { name: 'Help', exact: true })).toBeVisible();

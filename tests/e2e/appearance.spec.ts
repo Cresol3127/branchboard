@@ -8,7 +8,8 @@ test('conventional workspace stays visible and follows light, dark and system th
   await page.goto('/');
   await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(241, 244, 249)');
   await expect(page.locator('.react-flow__background')).toHaveCount(0);
-  await expect(page.locator('.board-node').first()).toHaveCSS('border-radius', '16px');
+  // Cards use the M3 large-increased shape token.
+  await expect(page.locator('.board-node').first()).toHaveCSS('border-radius', '20px');
   await expect(page.getByRole('complementary', { name: 'Projects and boards' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Boards' })).toBeVisible();
   await expect(
@@ -127,8 +128,9 @@ for (const width of [1440, 390]) {
       expect(corners.rightCutout).toBe(true);
       expect(corners.insideCanvas).toBe(true);
     }
-    await expect(page.locator('.board-tools')).toHaveCSS('border-radius', '24px');
-    await expect(page.locator('.view-controls')).toHaveCSS('border-radius', '28px');
+    // Both floating toolbars use the M3 full shape token.
+    await expect(page.locator('.board-tools')).toHaveCSS('border-radius', '9999px');
+    await expect(page.locator('.view-controls')).toHaveCSS('border-radius', '9999px');
     await page.getByRole('button', { name: 'Expand creation tools', exact: true }).click();
     await page.getByRole('button', { name: 'Toggle minimap', exact: true }).click();
     await expect(page.locator('.react-flow__minimap')).toHaveCSS('border-radius', '16px');
@@ -136,9 +138,10 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Toggle minimap', exact: true }).click();
     await command(page, 'New canvas');
     await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
+    // The composer uses the M3 extra-large-increased shape on wide screens.
     await expect(page.locator('.message-bar')).toHaveCSS(
       'border-radius',
-      width === 390 ? '24px' : '28px',
+      width === 390 ? '24px' : '32px',
     );
     // Automatic connections keep their anchors measurable but hidden and noninteractive.
     const card = page.locator('.board-node');
@@ -147,7 +150,7 @@ for (const width of [1440, 390]) {
     await expect(source).toHaveCSS('opacity', '0');
     await expect(source).toHaveCSS('pointer-events', 'none');
     await command(page, 'Theme: light');
-    await expect(card).toHaveCSS('border-radius', '16px');
+    await expect(card).toHaveCSS('border-radius', '20px');
     await command(page, 'Models');
     await expect(page.getByRole('region', { name: 'Models', exact: true })).toHaveCSS(
       'border-radius',
