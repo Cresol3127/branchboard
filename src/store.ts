@@ -466,6 +466,8 @@ const controllers = new Map<string, AbortController>();
 const BRANCH_GAP_X = 60;
 const BRANCH_GAP_Y = 80;
 const CHAT_SIZE = { width: 340, height: CHAT_HEIGHT };
+/** Column of the nth sibling below a parent: 0, +1, -1, +2, -2, ... (a balanced fan). */
+export const fanLane = (n: number) => (n === 0 ? 0 : (n % 2 === 1 ? 1 : -1) * Math.ceil(n / 2));
 
 /**
  * First free slot for a new chat card in one row, trying the given column offsets in order.
@@ -699,20 +701,21 @@ export const useStore = create<State>((set, get) => {
       return '';
     if (record) checkpoint();
     const origin = absolutePosition(parent, b.nodes);
-    // Trees grow downward: the first follow-up sits under its parent and later siblings fan
-    // out to the right. Collision resolution below keeps every card visible.
+    // Trees grow downward and stay balanced (as in the first BranchBoard): the first follow-up
+    // sits under its parent, then siblings alternate right, left, right... Collision
+    // resolution below keeps every card visible.
     const siblings = b.edges.filter((e) => e.source === id).length;
     const row = origin.y + (Number(parent.style?.height) || CHAT_SIZE.height) + BRANCH_GAP_Y;
-    const preferred = {
-      x: origin.x + siblings * ((Number(parent.style?.width) || CHAT_SIZE.width) + BRANCH_GAP_X),
-      y: row,
-    };
+    const step = (Number(parent.style?.width) || CHAT_SIZE.width) + BRANCH_GAP_X;
     const child = makeNode(
       'chat',
       position ||
-        freeSlot(b, preferred.x, row, [0, 1, 2, 3, 4, 5]) ||
-        freeSlot(b, origin.x, row, [-1, -2, -3]) ||
-        preferred,
+        freeSlot(
+          b,
+          origin.x,
+          row,
+          Array.from({ length: 9 }, (_, i) => fanLane(siblings + i)),
+        ) || { x: origin.x + fanLane(siblings) * step, y: row },
     );
     child.data.color = parent.data.color;
     if (parent.data.provider && parent.data.model) {

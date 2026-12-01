@@ -6,6 +6,8 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Branches fan out evenly: the first follow-up sits under its card, and the next ones alternate to
+  the right and left, so trees stay centered instead of drifting to one side.
 - Connections between cards are smooth curves again (like the first BranchBoard) and thinner:
   they leave the facing sides of two cards as gentle S-curves, with the arrowhead landing on the
   border.
