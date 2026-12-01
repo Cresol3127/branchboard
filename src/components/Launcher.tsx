@@ -152,7 +152,20 @@ const EDGE = 8;
  * keeping the field exactly where the bar was and dropping results below it.
  */
 function anchorStyle(): CSSProperties {
-  const bar = document.querySelector(LAUNCHER_ANCHOR)?.getBoundingClientRect();
+  const element = document.querySelector<HTMLElement>(LAUNCHER_ANCHOR);
+  const box = element?.getBoundingClientRect();
+  // Measure the bar's untransformed box: a click opens the launcher mid-press, while the
+  // bar is briefly scaled down, and the view must still cover the bar exactly.
+  const bar =
+    element && box
+      ? (() => {
+          const width = element.offsetWidth;
+          const height = element.offsetHeight;
+          const left = box.left + (box.width - width) / 2;
+          const top = box.top + (box.height - height) / 2;
+          return { left, top, width, height, right: left + width };
+        })()
+      : undefined;
   const viewport = document.documentElement.clientWidth;
   // The view never grows wider than the bar it opens from, unless the bar is only an icon.
   const width = Math.min(
