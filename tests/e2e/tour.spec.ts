@@ -56,7 +56,7 @@ test('first launch walks the whole tour once and remembers it', async ({ page })
   await expect(card(page).getByRole('heading', { name: 'Welcome to BranchBoard' })).toBeVisible();
   await expect(page.locator('.tour-card button.primary')).toBeFocused();
   await next(page).click();
-  await expect(card(page).getByRole('img', { name: 'Step 1 of 8' })).toBeVisible();
+  await expect(card(page).getByRole('img', { name: 'Step 1 of 9' })).toBeVisible();
   await expect(card(page).getByRole('heading', { name: 'Your canvases' })).toBeVisible();
   await spotlightMatches(page, '.workspace-sidebar');
   const titles = [
@@ -65,6 +65,7 @@ test('first launch walks the whole tour once and remembers it', async ({ page })
     'Board tools',
     'Ask here',
     'View controls',
+    'Make it yours',
     'Models',
     'Tips & shortcuts',
   ];
@@ -118,7 +119,7 @@ test('the tour can be replayed from search and from Tips & shortcuts', async ({ 
 test('connecting a model from the tour waits for the key, then resumes', async ({ page }) => {
   await mockConfig(page, false);
   await page.goto('/');
-  for (let i = 0; i < 7; i++) await next(page).click();
+  for (let i = 0; i < 8; i++) await next(page).click();
   await expect(card(page).getByRole('heading', { name: 'Models' })).toBeVisible();
   await expect(card(page)).toContainText('No model is connected yet');
   await card(page).getByRole('button', { name: 'Connect a model' }).click();
@@ -143,7 +144,7 @@ test('connecting a model from the tour waits for the key, then resumes', async (
 test('setup can return to the tour without connecting', async ({ page }) => {
   await mockConfig(page, false);
   await page.goto('/');
-  for (let i = 0; i < 7; i++) await next(page).click();
+  for (let i = 0; i < 8; i++) await next(page).click();
   await card(page).getByRole('button', { name: 'Connect a model' }).click();
   await expect(page.locator('.tour[data-setup]')).toBeVisible();
   await card(page).getByRole('button', { name: 'Back to tour' }).click();

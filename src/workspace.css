@@ -1175,6 +1175,15 @@ html[data-window-interacting='true'] *::after {
 .palette-settings {
   margin-top: 24px;
 }
+.palette-invite {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-field);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
 .palette-swatches {
   display: flex;
   gap: 8px;

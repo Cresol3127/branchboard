@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { builtinPalettes, contrast } from '../../src/palettes';
 import { providerDefinitions, providerIds } from '../../src/providers';
-import { openNavigation } from './helpers';
+import { command, openNavigation } from './helpers';
 
 async function openAppearance(page: Page) {
   await openNavigation(page);
@@ -107,7 +107,7 @@ test('custom palettes save, rename, duplicate, delete and revert previews across
   let panel = await openAppearance(page);
   await panel.getByLabel('Color theme', { exact: true }).selectOption('dark');
   await panel.getByLabel('UI palette', { exact: true }).selectOption('nord');
-  await panel.getByRole('button', { name: 'Customize palette', exact: true }).click();
+  await panel.getByRole('button', { name: 'Create your own palette', exact: true }).click();
   for (const label of ['Palette name', 'Background hex']) {
     const input = panel.getByRole('textbox', { name: label, exact: true });
     expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -206,7 +206,7 @@ test('mobile palette editing remains bounded and discarded previews restore save
   const before = await page.evaluate(() =>
     document.documentElement.style.getPropertyValue('--md-sys-color-surface'),
   );
-  await panel.getByRole('button', { name: 'Customize palette', exact: true }).click();
+  await panel.getByRole('button', { name: 'Create your own palette', exact: true }).click();
   await panel.getByRole('textbox', { name: 'Background hex', exact: true }).fill('#122334');
   await page.keyboard.press('Escape');
   await page
@@ -308,4 +308,20 @@ test('flat model dropdown preserves legacy IDs, saves manual IDs and exposes pro
   await page.keyboard.press('Escape');
   await expect(savedTrigger).toBeFocused();
   expect(paidCalls).toBe(0);
+});
+
+test('custom palettes are easy to find: search command and Help both start one', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await command(page, 'Create a color palette');
+  const settings = page.getByRole('region', { name: 'Settings', exact: true });
+  await expect(settings.getByLabel('Palette name')).toBeVisible();
+  await expect(settings.getByLabel('Palette name')).toBeFocused();
+  await settings.getByRole('button', { name: 'Cancel customization' }).click();
+  await expect(settings.getByRole('button', { name: 'Create your own palette' })).toBeVisible();
+  await expect(settings.getByText('Make BranchBoard yours')).toBeVisible();
+  await page.getByRole('button', { name: 'Tips & shortcuts' }).click();
+  await page.getByRole('button', { name: 'Create a color palette' }).click();
+  await expect(settings.getByLabel('Palette name')).toBeFocused();
 });
