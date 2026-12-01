@@ -441,7 +441,15 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
   );
 }
 
-export function Help({ onClose, onTour }: { onClose: () => void; onTour?: () => void }) {
+export function Help({
+  onClose,
+  onTour,
+  onPalette,
+}: {
+  onClose: () => void;
+  onTour?: () => void;
+  onPalette?: () => void;
+}) {
   const [tab, setTab] = useState<'start' | 'shortcuts'>('start');
   const [query, setQuery] = useState('');
   const groups = [
@@ -536,9 +544,8 @@ export function Help({ onClose, onTour }: { onClose: () => void; onTour?: () => 
               <span>01</span>
               <h3>Connect a model</h3>
               <p>
-                Open Models in the sidebar and add an API key for a provider. Keys are kept by the
-                local server, never in the browser. Pick the model for each message from the message
-                bar.
+                Open Models in the sidebar and add an API key for a provider. Keys are kept on the
+                server, never in the browser. Pick the model for each message from the message bar.
               </p>
             </section>
             <section>
@@ -595,6 +602,20 @@ export function Help({ onClose, onTour }: { onClose: () => void; onTour?: () => 
                 backup before switching browsers. Import ChatGPT or Claude exports from Workspace
                 tools.
               </p>
+            </section>
+            <section>
+              <span>08</span>
+              <h3>Make it yours</h3>
+              <p>
+                Choose a built-in palette or create your own: pick the background, card, text and
+                accent colors for light and dark mode and save them under your own name. Find it in
+                Settings under Appearance, or search for &ldquo;Create a color palette&rdquo;.
+              </p>
+              {onPalette && (
+                <button type="button" className="text-button" onClick={onPalette}>
+                  Create a color palette
+                </button>
+              )}
             </section>
             <section className="help-contribute" aria-labelledby="help-contribute-title">
               <span>

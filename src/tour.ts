@@ -64,12 +64,20 @@ export const tourSteps: TourStep[] = [
     body: 'Zoom, fit everything on screen, toggle the grid, and undo or redo.',
   },
   {
+    id: 'appearance',
+    target: '.sidebar-bottom button[aria-label="Settings"]',
+    area: 'sidebar',
+    pill: true,
+    title: 'Make it yours',
+    body: 'Pick a palette in Settings, or create your own colors for light and dark mode and save them under your own name.',
+  },
+  {
     id: 'models',
     target: '.sidebar-bottom button[aria-label="Models"]',
     area: 'sidebar',
     pill: true,
     title: 'Models',
-    body: 'Add API keys for providers and choose which models appear in the message bar. Keys stay on the local server.',
+    body: 'Add API keys for providers and choose which models appear in the message bar. Keys stay on the server, never in the browser.',
   },
   {
     id: 'help',

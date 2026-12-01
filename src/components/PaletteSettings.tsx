@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
 import {
   builtinPalettes,
   colorRoles,
@@ -63,6 +64,11 @@ function PaletteColorField({
   );
 }
 
+/** Ask an open (or opening) Settings panel to start the palette editor, e.g. from search. */
+export const usePaletteRequest = create<{ request: number }>(() => ({ request: 0 }));
+export const requestPaletteEditor = () =>
+  usePaletteRequest.setState((s) => ({ request: s.request + 1 }));
+
 export function PaletteSettings() {
   const present = useIsPresent();
   const { saved, error, commit, setPreview } = useAppearance();
@@ -120,6 +126,19 @@ export function PaletteSettings() {
     setFeedback('');
     setDeleting(false);
   };
+  // "Create a color palette" from search or Help: start a new palette and bring it into view.
+  const section = useRef<HTMLElement>(null);
+  const request = usePaletteRequest((s) => s.request);
+  const handled = useRef(request);
+  useEffect(() => {
+    if (request === handled.current) return;
+    handled.current = request;
+    if (!draft) edit(true);
+    requestAnimationFrame(() => {
+      section.current?.scrollIntoView({ block: 'start' });
+      section.current?.querySelector<HTMLInputElement>('input[aria-label="Palette name"]')?.focus();
+    });
+  }, [request]);
   const update = (next: Palette) => {
     setDraft(next);
     setPreview(next);
@@ -130,7 +149,7 @@ export function PaletteSettings() {
   };
   const warnings = draft ? paletteWarnings(draft[editingMode]) : [];
   return (
-    <section className="palette-settings" data-dirty={Boolean(draft)}>
+    <section ref={section} className="palette-settings" data-dirty={Boolean(draft)}>
       <label className="appearance-field" htmlFor="ui-palette">
         UI palette
         <select
@@ -184,10 +203,16 @@ export function PaletteSettings() {
           />
         ))}
       </div>
+      {!draft && !custom && (
+        <p className="palette-invite">
+          Make BranchBoard yours: start from this palette, pick your own background, card, text and
+          accent colors for light and dark mode, and save it under your own name.
+        </p>
+      )}
       {!draft && (
         <div className="provider-actions">
-          <button type="button" onClick={() => edit()}>
-            {custom ? 'Edit palette' : 'Customize palette'}
+          <button type="button" className="primary" onClick={() => edit(!custom)}>
+            {custom ? 'Edit palette' : 'Create your own palette'}
           </button>
           {custom && (
             <>

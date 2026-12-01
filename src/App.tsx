@@ -92,6 +92,7 @@ import { ConversationImport } from './components/ConversationImport';
 import { WorkspaceLibrary } from './components/WorkspaceLibrary';
 import { folderPath, folderSubtree } from './organization';
 import { apiFetch } from './api';
+import { requestPaletteEditor } from './components/PaletteSettings';
 import { initAuth, useAuth, useIsGuest } from './auth';
 import { AccountPanel, useAccountPanel } from './components/AccountPanel';
 import { CrashTestHook, NotFound } from './components/ErrorPages';
@@ -704,6 +705,11 @@ function Workspace() {
     useStore.setState({ settingsOpen: true });
     focusPanel('settings');
   };
+  /** Settings → Appearance with a new palette already started. */
+  const createPalette = () => {
+    openSettings();
+    requestAnimationFrame(requestPaletteEditor);
+  };
   const actions: Action[] = [
     { label: 'New conversation', run: () => add('chat') },
     { label: 'New note', run: () => add('note') },
@@ -790,6 +796,7 @@ function Workspace() {
         },
     { label: 'Models', run: openModels },
     { label: 'Settings', run: openSettings },
+    { label: 'Create a color palette', run: createPalette },
     { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => setHelp(true)) },
     { label: 'Take the tour', run: () => setTourOpen(true) },
     { label: 'Export board backup (JSON)', run: exportJSON },
@@ -1614,6 +1621,10 @@ function Workspace() {
             onTour={() => {
               setHelp(false);
               setTourOpen(true);
+            }}
+            onPalette={() => {
+              setHelp(false);
+              createPalette();
             }}
           />
         )}
