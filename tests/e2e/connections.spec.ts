@@ -32,7 +32,7 @@ test('automatic connections run centre to centre between card borders with famil
   }, family);
 
   expect(appearance.stroke).toBe(appearance.expectedColor);
-  expect(appearance.width).toBe('3.5px');
+  expect(appearance.width).toBe('2px');
   expect(appearance.opacity).toBe('0.92');
 
   const handles = page.locator('.react-flow__handle');
@@ -68,7 +68,7 @@ test('automatic connections run centre to centre between card borders with famil
     }
   }
 
-  // The drawn path lies on the line joining both centres and starts and ends on the borders.
+  // The drawn curve starts and ends on the facing borders.
   const cards = await page.locator('.react-flow__node').evaluateAll((nodes) =>
     nodes.map((node) => {
       const r = node.getBoundingClientRect();
@@ -107,5 +107,5 @@ test('automatic connections run centre to centre between card borders with famil
     .poll(() =>
       edge.locator('.react-flow__edge-path').evaluate((path) => getComputedStyle(path).strokeWidth),
     )
-    .toBe('4.75px');
+    .toBe('3.25px');
 });

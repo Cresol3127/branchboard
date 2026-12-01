@@ -1132,12 +1132,10 @@ button svg {
 .react-flow__edge:hover .react-flow__edge-path,
 .react-flow__edge.related-edge .react-flow__edge-path {
   stroke: color-mix(in srgb, var(--edge-color, var(--primary)) 78%, var(--text));
-  stroke-width: 3.25;
   opacity: 1;
 }
 .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--edge-color, var(--purple));
-  stroke-width: 3.75;
   opacity: 1;
 }
 /* Resizing: no corner squares. Each edge is an 8px invisible grip centred on the border
