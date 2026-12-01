@@ -18,7 +18,63 @@ import {
   hasPublicCatalog,
 } from '../modelCatalog';
 import { apiFetch } from '../api';
+import { ProviderIcon } from './ProviderIcon';
 import { hostedMode } from '../hostedMode';
+
+/** Every provider that can answer right now, so people can see which keys they have connected. */
+function ConnectedProviders({
+  providers,
+  current,
+}: {
+  providers: PublicProvider[];
+  current: ProviderId;
+}) {
+  const connected = providers.filter((p) => p.configured);
+  return (
+    <section className="connected-providers" aria-labelledby="connected-providers-title">
+      <h3 id="connected-providers-title">Connected</h3>
+      {connected.length ? (
+        <ul>
+          {connected.map((p) => (
+            <li key={p.id} data-current={p.id === current}>
+              <span className="connected-icon" aria-hidden="true">
+                <ProviderIcon provider={p.id} />
+              </span>
+              <span className="connected-text">
+                <strong>{p.name}</strong>
+                <span>
+                  {p.id === 'ollama'
+                    ? 'Running on this computer'
+                    : p.hasKey
+                      ? 'Key saved'
+                      : 'Ready'}
+                  {p.defaultModel ? `, default ${p.defaultModel}` : ''}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="text-button"
+                aria-label={`Manage ${p.name}`}
+                aria-current={p.id === current || undefined}
+                onClick={() =>
+                  useWorkspacePanels
+                    .getState()
+                    .navigate(() => useStore.setState({ settingsProvider: p.id }))
+                }
+              >
+                Manage
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">
+          No provider is connected yet. Choose one below and add its API key to start asking.
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function ModelsPanel() {
   const providers = useStore((s) => s.providers);
@@ -37,6 +93,7 @@ export function ModelsPanel() {
             ? 'Choose your AI provider. Keys are encrypted on the server and never sent back to your browser.'
             : 'Choose your AI provider. Keys stay on this server.'}
         </p>
+        <ConnectedProviders providers={providers} current={provider} />
         <label htmlFor="settings-provider">Provider</label>
         <select
           id="settings-provider"
