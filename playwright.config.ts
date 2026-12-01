@@ -61,6 +61,8 @@ export default defineConfig({
         VITE_BRANCHBOARD_MODE: 'hosted',
         VITE_SUPABASE_URL: 'https://bbtest.supabase.co',
         VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_playwright_test',
+        // Lets tests prove the crash page; never set for real builds.
+        VITE_E2E_CRASH_HOOK: '1',
       },
     },
   ],

@@ -15,6 +15,11 @@ export type HostedServices = {
   credentials(user: AuthUser, token: string): CredentialStore;
   /** Returns null when the user already has too many running requests. */
   lease(user: AuthUser, token: string, kind: LeaseKind, seconds: number): Promise<Lease | null>;
+  /**
+   * Permanently delete one user (cascading to all their rows). Only ever called with the
+   * verified caller's own id. Absent when no secret key is configured.
+   */
+  deleteUser?(userId: string): Promise<void>;
 };
 
 const aad = (userId: string, provider: ProviderId) => `${userId}:${provider}`;
@@ -74,6 +79,8 @@ export type HostedEnv = {
   supabaseUrl: string;
   publishableKey: string;
   encryptionKey: string;
+  /** `sb_secret_…`, server only, used for nothing but account deletion. Optional. */
+  secretKey?: string;
 };
 
 /** Read hosted configuration from the environment, refusing to start when it is incomplete. */
@@ -89,12 +96,31 @@ export function hostedEnv(env: NodeJS.ProcessEnv = process.env): HostedEnv {
   if (missing.length) throw new Error(`Hosted mode needs ${missing.join(', ')}.`);
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabaseUrl.replace(/\/+$/, '')))
     throw new Error('SUPABASE_URL must be https://<project-ref>.supabase.co.');
-  return { supabaseUrl: supabaseUrl.replace(/\/+$/, ''), publishableKey, encryptionKey };
+  const secretKey = env.SUPABASE_SECRET_KEY?.trim() || undefined;
+  if (secretKey && !secretKey.startsWith('sb_secret_'))
+    throw new Error('SUPABASE_SECRET_KEY must be a Supabase secret key (sb_secret_…).');
+  return {
+    supabaseUrl: supabaseUrl.replace(/\/+$/, ''),
+    publishableKey,
+    encryptionKey,
+    secretKey,
+  };
 }
 
 export function supabaseServices(env: HostedEnv): HostedServices {
   const cipher = keyCipher(env.encryptionKey);
+  const admin = env.secretKey
+    ? createClient<Database>(env.supabaseUrl, env.secretKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      })
+    : undefined;
   return {
+    ...(admin && {
+      async deleteUser(userId: string) {
+        const { error } = await admin.auth.admin.deleteUser(userId);
+        if (error) throw new Error('The account could not be deleted. Please retry.');
+      },
+    }),
     verify: supabaseVerifier(env.supabaseUrl),
     credentials: (user, token) =>
       supabaseCredentials(userClient(env.supabaseUrl, env.publishableKey, token), user, cipher),

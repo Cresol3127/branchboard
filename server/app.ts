@@ -161,11 +161,29 @@ export function createApp(options: AppOptions = {}) {
   };
 
   app.get('/api/session', (_req, res) => {
-    res.json(
-      hosted
-        ? { mode: 'hosted', user: { id: session(res).user.id, email: session(res).user.email } }
-        : { mode: 'local', user: null },
-    );
+    if (!hosted) {
+      res.json({ mode: 'local', user: null });
+      return;
+    }
+    const { id, email, anonymous } = session(res).user;
+    res.json({ mode: 'hosted', user: { id, email, anonymous } });
+  });
+  // Deletes the signed-in user (never anyone else): their keys, canvases and leases cascade.
+  app.delete('/api/account', async (_req, res) => {
+    if (!hosted) {
+      res.status(404).json({ error: 'There are no accounts when BranchBoard runs locally.' });
+      return;
+    }
+    if (!hosted.deleteUser) {
+      res.status(503).json({ error: 'Account deletion is not configured on this server yet.' });
+      return;
+    }
+    try {
+      await hosted.deleteUser(session(res).user.id);
+      res.json({ deleted: true });
+    } catch {
+      res.status(502).json({ error: 'The account could not be deleted. Please retry.' });
+    }
   });
   app.get('/api/config', async (_req, res) => {
     let registry: Registry;

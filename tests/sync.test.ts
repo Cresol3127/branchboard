@@ -135,10 +135,11 @@ describe('Supabase migrations (RLS assumptions)', () => {
     expect(sql).not.toMatch(/grant [^;]* to anon/i);
   });
 
-  it('scopes every policy to the signed-in owner with the cached auth.uid() form', () => {
+  it('scopes every owner policy to the signed-in user with the cached auth.uid() form', () => {
     const policies = sql.match(/create policy [\s\S]*?;/g) ?? [];
-    expect(policies.length).toBeGreaterThanOrEqual(14);
-    for (const policy of policies) {
+    const owner = policies.filter((p) => !p.includes('as restrictive'));
+    expect(owner.length).toBeGreaterThanOrEqual(14);
+    for (const policy of owner) {
       expect(policy).toContain('to authenticated');
       expect(policy).toContain('(select auth.uid()) = user_id');
       expect(policy).not.toMatch(/using \(true\)|with check \(true\)/);
@@ -148,12 +149,35 @@ describe('Supabase migrations (RLS assumptions)', () => {
         expect(sql).toMatch(new RegExp(`on public\\.${table}\\s+for ${action} to authenticated`));
   });
 
+  it('keeps guests out of canvas sync with restrictive policies on the cached jwt', () => {
+    const latest = sql.slice(sql.lastIndexOf('drop policy "Full accounts only: boards insert"'));
+    const restrictive = latest.match(/create policy [\s\S]*?;/g) ?? [];
+    expect(restrictive).toHaveLength(4);
+    for (const policy of restrictive) {
+      expect(policy).toContain('as restrictive');
+      expect(policy).toContain("((select auth.jwt()) ->> 'is_anonymous')::boolean) is not true");
+    }
+    for (const table of ['boards', 'workspace_meta'])
+      for (const action of ['insert', 'update'])
+        expect(latest).toMatch(new RegExp(`on public\\.${table} as restrictive\\s+for ${action}`));
+  });
+
+  it('cleans up idle guests nightly and never exposes the cleanup to clients', () => {
+    expect(sql).toContain('create extension if not exists pg_cron;');
+    expect(sql).toMatch(/cron\.schedule\('branchboard-delete-idle-guests'/);
+    expect(sql).toMatch(/where u\.is_anonymous is true/);
+    expect(sql).toContain(
+      'revoke all on function public.delete_idle_guests() from public, anon, authenticated;',
+    );
+  });
+
   it('keeps only ciphertext for keys and pins function search paths', () => {
     expect(sql).not.toMatch(/api_?key\s+text/i);
     expect(sql).toMatch(/secret text not null/);
     for (const fn of sql.match(/create function [\s\S]*?\$\$;/g) ?? []) {
       expect(fn).toContain("set search_path = ''");
-      expect(fn).not.toContain('security definer');
+      // Only the cron-only guest cleanup needs definer rights (it deletes auth users).
+      if (fn.includes('security definer')) expect(fn).toContain('delete_idle_guests');
     }
   });
 });

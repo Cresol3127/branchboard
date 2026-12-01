@@ -1,8 +1,16 @@
-import { GitBranch, LoaderCircle } from 'lucide-react';
-import { oauthProviders, signIn, useAuth, type OAuthProvider } from '../auth';
+import { ArrowLeft, GitBranch, LoaderCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import {
+  continueAsGuest,
+  isGuestSession,
+  oauthProviders,
+  signIn,
+  useAuth,
+  type OAuthProvider,
+} from '../auth';
 
 /** Local brand glyphs (no remote images): Google "G" and the GitHub mark. */
-function ProviderGlyph({ id }: { id: OAuthProvider }) {
+export function ProviderGlyph({ id }: { id: OAuthProvider }) {
   if (id === 'google')
     return (
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
@@ -31,7 +39,7 @@ function ProviderGlyph({ id }: { id: OAuthProvider }) {
   );
 }
 
-function Brand() {
+export function Brand() {
   return (
     <div className="auth-brand">
       <span className="brand-mark" aria-hidden="true">
@@ -42,35 +50,70 @@ function Brand() {
   );
 }
 
-/** Full-screen sign-in: the only thing a signed-out visitor sees in hosted mode. */
+const SOURCE_URL = 'https://github.com/Cresol3127/branchboard';
+
+/**
+ * The sign-in page: Google or GitHub, plus "Continue without an account". A guest who opens it
+ * to keep their work links the provider to the guest (same account, keys kept).
+ */
 export function SignIn() {
-  const { status, error, pending } = useAuth();
+  const { status, error: authError, pending, notice, session } = useAuth();
+  const guest = isGuestSession(session);
+  const [error, setError] = useState('');
+  const busy = pending !== null;
+  const title = guest
+    ? 'Keep your work'
+    : status === 'expired'
+      ? 'Your session expired'
+      : 'Sign in to BranchBoard';
+  const lead = guest
+    ? 'Create an account to sync your canvases between devices. Your saved keys come with you.'
+    : status === 'expired'
+      ? 'Sign in again to keep working. Changes made on this device are kept and sync once you are back.'
+      : 'Branch, compare and merge AI conversations on one canvas.';
+  const shownError = error || (status === 'error' ? authError : '');
+
   return (
     <main className="auth-screen">
       <section className="auth-card" aria-labelledby="auth-title">
-        <Brand />
-        <h1 id="auth-title">
-          {status === 'expired' ? 'Your session expired' : 'Sign in to BranchBoard'}
-        </h1>
-        <p className="auth-lead">
-          {status === 'expired'
-            ? 'Sign in again to keep working. Changes made on this device are kept and sync once you are back.'
-            : 'Branch, compare and merge AI conversations on one canvas. Your canvases sync to your account.'}
-        </p>
-        {status === 'error' && error && (
-          <p className="auth-error" role="alert">
-            {error}
+        <div className="auth-top">
+          <Brand />
+          {guest && (
+            <button
+              type="button"
+              className="auth-text-button"
+              onClick={() => useAuth.setState({ signInOpen: false })}
+            >
+              <ArrowLeft size={18} aria-hidden="true" /> Back to canvas
+            </button>
+          )}
+        </div>
+        <h1 id="auth-title">{title}</h1>
+        <p className="auth-lead">{lead}</p>
+        {notice && (
+          <p className="auth-notice" role="status">
+            {notice}
           </p>
         )}
+        {shownError && (
+          <div className="auth-error" role="alert">
+            <span>{shownError}</span>
+          </div>
+        )}
+
         <div className="auth-actions">
           {oauthProviders.map((provider) => (
             <button
               key={provider.id}
               type="button"
               className="auth-provider"
-              disabled={pending !== null}
+              disabled={busy}
               aria-busy={pending === provider.id}
-              onClick={() => void signIn(provider.id)}
+              onClick={async () => {
+                setError('');
+                const result = await signIn(provider.id, { link: guest });
+                if (!result.ok) setError(result.error);
+              }}
             >
               {pending === provider.id ? (
                 <LoaderCircle className="auth-spinner" size={20} aria-hidden="true" />
@@ -81,9 +124,44 @@ export function SignIn() {
             </button>
           ))}
         </div>
-        <p className="auth-note">
-          API keys you add are encrypted on the server and never sent back to your browser.
-        </p>
+
+        {!guest && (
+          <div className="auth-guest">
+            <button
+              type="button"
+              className="auth-text-button"
+              disabled={busy}
+              onClick={async () => {
+                setError('');
+                const result = await continueAsGuest();
+                if (!result.ok) setError(result.error);
+              }}
+            >
+              {pending === 'guest' && (
+                <LoaderCircle className="auth-spinner" size={18} aria-hidden="true" />
+              )}
+              Continue without an account
+            </button>
+            <p className="auth-note">
+              Everything works on this device. Canvases sync only with an account.
+            </p>
+          </div>
+        )}
+
+        <footer className="auth-footer">
+          <details>
+            <summary>What we store</summary>
+            <p>
+              With an account: your email, your canvases (so they sync) and your API keys, encrypted
+              on the server and never sent back to your browser. As a guest: only your encrypted
+              keys. Canvases stay on this device, and guest data is deleted after 30 days without
+              use.
+            </p>
+          </details>
+          <a href={SOURCE_URL} target="_blank" rel="noreferrer">
+            Open source on GitHub
+          </a>
+        </footer>
       </section>
     </main>
   );
@@ -94,21 +172,26 @@ export function AuthSplash({
   message,
   error,
   onRetry,
+  children,
 }: {
   message: string;
   error?: boolean;
   onRetry?: () => void;
+  children?: ReactNode;
 }) {
   return (
     <main className="auth-screen">
       <section className="auth-card auth-card-compact" aria-live="polite">
         <Brand />
         <p className={error ? 'auth-error' : 'auth-status'} role={error ? 'alert' : 'status'}>
-          {!error && <LoaderCircle className="auth-spinner" size={20} aria-hidden="true" />}
+          {!error && !children && (
+            <LoaderCircle className="auth-spinner" size={20} aria-hidden="true" />
+          )}
           {message}
         </p>
+        {children}
         {onRetry && (
-          <button type="button" className="auth-provider" onClick={onRetry}>
+          <button type="button" className="auth-tonal" onClick={onRetry}>
             Try again
           </button>
         )}

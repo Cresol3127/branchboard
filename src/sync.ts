@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { tokenClaim } from './jwtClaim';
 import { supabase } from './auth';
 import { emptyOrganization, validateOrganization } from './organization';
 import { saveWorkspace, stopWorkspaceSaving, useStore, validateBoard } from './store';
@@ -20,10 +21,20 @@ import type { Board, WorkspaceOrganization } from './types';
  * Organization and the open canvas are last-writer-wins. Snapshots stay on the device.
  */
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'saved' | 'offline' | 'error';
-export const useSync = create<{ status: SyncStatus; message: string; ready: boolean }>(() => ({
+export const useSync = create<{
+  status: SyncStatus;
+  message: string;
+  ready: boolean;
+  /** A guest signed in to an existing account: ask before adding this device's canvases. */
+  merge: { count: number } | null;
+  /** When the server last confirmed this device's canvases. */
+  lastSynced: number | null;
+}>(() => ({
   status: 'idle',
   message: '',
   ready: false,
+  merge: null,
+  lastSynced: null,
 }));
 
 const RECORD_KEY = 'branchboard.sync.v1';
@@ -72,7 +83,20 @@ function switchLocalOwner(userId: string) {
     return false;
   }
 }
-type SyncRecord = { owner: string; boards: Known; meta?: { revision: number; hash: string } };
+type SyncRecord = {
+  owner: string;
+  boards: Known;
+  meta?: { revision: number; hash: string };
+  /** The local copy belongs to a guest: nothing synced, canvases may be adopted on sign-up. */
+  guest?: boolean;
+};
+function rawRecord(): Partial<SyncRecord> | null {
+  try {
+    return JSON.parse(localStorage.getItem(RECORD_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
 
 function readRecord(owner: string): SyncRecord {
   try {
@@ -326,6 +350,7 @@ async function cycle() {
   writeRecord(record);
   if (retry) again = true;
   if (useSync.getState().status !== 'error' || !refused.size) status('saved');
+  useSync.setState({ lastSynced: Date.now() });
 }
 const pick = (known: Known, ids: string[]) =>
   Object.fromEntries(ids.filter((id) => known[id]).map((id) => [id, known[id]]));
@@ -363,21 +388,70 @@ const onVisible = () => {
 const onOnline = () => schedule(200);
 
 /** Load the signed-in user's canvases, then keep them in sync until `stopSync`. */
+/**
+ * Guests keep canvases on this device only (the server refuses guest canvases). Mark the local
+ * copy as theirs so a later sign-up keeps it and another account never sees it.
+ */
+export function startGuest(userId: string) {
+  const previous = rawRecord();
+  if (previous?.owner !== userId && switchLocalOwner(userId)) {
+    window.location.reload();
+    return;
+  }
+  owner = userId;
+  record = { owner: userId, boards: {}, guest: true };
+  writeRecord(record);
+  useSync.setState({ status: 'idle', message: '', ready: true, merge: null });
+}
+
+let mergeDecision: ((add: boolean) => void) | undefined;
+/** Answer the "add this device's canvases?" question shown after a guest signs in. */
+export function decideMerge(add: boolean) {
+  mergeDecision?.(add);
+}
+
 export async function startSync(userId: string) {
   if (!supabase) return;
-  if (switchLocalOwner(userId)) {
+  const previous = rawRecord();
+  let guestBoards: Board[] = [];
+  if (previous?.guest && previous.owner !== userId) {
+    // A guest signed in to an existing account. Their canvases were never uploaded: ask.
+    const boards = useStore.getState().boards;
+    const add = await new Promise<boolean>((resolve) => {
+      mergeDecision = resolve;
+      useSync.setState({ ready: false, status: 'idle', merge: { count: boards.length } });
+    });
+    mergeDecision = undefined;
+    useSync.setState({ merge: null });
+    if (add) {
+      guestBoards = boards;
+      try {
+        localStorage.removeItem(RECORD_KEY);
+      } catch {
+        /* Storage errors surface through autosave. */
+      }
+    }
+  }
+  if (!guestBoards.length && switchLocalOwner(userId)) {
     window.location.reload();
     return new Promise<never>(() => {});
   }
   owner = userId;
-  // A copy written for a different account (or a fresh device) is never uploaded here.
-  if (localOwner() !== userId) {
+  if (previous?.guest && previous.owner === userId) {
+    // The guest just created an account (same user): upload everything on this device. The
+    // database decides from the token's is_anonymous claim, which can lag behind the user
+    // object after an upgrade, so get a fresh token before the first push.
+    await refreshUpgradedToken();
+    record = { owner: userId, boards: {} };
+  } else if (localOwner() !== userId) {
+    // A copy written for a different account (or a fresh device) is never uploaded here.
     record = { owner: userId, boards: {} };
     adoptFreshDevice = true;
   } else record = readRecord(userId);
   useSync.setState({ status: 'loading', message: '', ready: false });
   try {
     if (adoptFreshDevice) await adoptServerWorkspace();
+    if (guestBoards.length) addDeviceBoards(guestBoards);
     await syncNow();
     useSync.setState({ ready: true });
   } catch (error) {
@@ -402,6 +476,25 @@ let adoptFreshDevice = false;
  * First sign-in on this device: if the account already has canvases, show them instead of the
  * local welcome canvas. A brand-new account keeps the welcome canvas and uploads it.
  */
+async function refreshUpgradedToken() {
+  const { data } = await supabase!.auth.getSession();
+  if (tokenClaim(data.session?.access_token, 'is_anonymous') !== true) return;
+  const refreshed = await supabase!.auth.refreshSession();
+  if (tokenClaim(refreshed.data.session?.access_token, 'is_anonymous') === true)
+    throw new Error('Your new account is still being set up. Reload in a moment to sync.');
+}
+
+/** Add a guest's canvases to the signed-in account; they upload as new boards on the next pass. */
+function addDeviceBoards(boards: Board[]) {
+  const state = useStore.getState();
+  // Boards still on screen (the account had none, so nothing was replaced) are already here.
+  const shown = new Set(state.boards.map((b) => b.id));
+  const added = boards.filter((b) => !shown.has(b.id));
+  if (!added.length) return;
+  useStore.getState().applySyncedWorkspace({ boards: [...state.boards, ...added] });
+  saveWorkspace();
+}
+
 async function adoptServerWorkspace() {
   adoptFreshDevice = false;
   const { count, error } = await supabase!
@@ -428,7 +521,7 @@ export function stopSync() {
 
 /** True when this device has edits the server has not confirmed yet. */
 export function hasUnsyncedChanges() {
-  if (!owner) return false;
+  if (!owner || record.guest) return false;
   const { boards, organization, currentId } = useStore.getState();
   if (boards.some((b) => record.boards[b.id]?.hash !== boardHash(b) && !refused.has(b.id)))
     return true;
@@ -446,6 +539,19 @@ export function clearLocalWorkspace() {
     if (owner) stash(owner, [SNAPSHOT_KEY]);
     localStorage.removeItem(WORKSPACE_KEY);
     localStorage.removeItem(RECORD_KEY);
+  } catch {
+    /* Nothing more can be done when storage is unavailable. */
+  }
+}
+
+/** Account deleted: remove every trace of it from this browser, including set-aside copies. */
+export function forgetAccountOnDevice(userId: string) {
+  stopWorkspaceSaving();
+  try {
+    for (const key of [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY]) {
+      localStorage.removeItem(`${key}:${userId}`);
+      localStorage.removeItem(key);
+    }
   } catch {
     /* Nothing more can be done when storage is unavailable. */
   }

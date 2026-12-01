@@ -24,6 +24,7 @@ import {
 
 export type PanelKind =
   | 'models'
+  | 'account'
   | 'settings'
   | 'help'
   | 'search'

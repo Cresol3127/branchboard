@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
-export type AuthUser = { id: string; email: string };
+/** `anonymous`: a guest (Supabase anonymous sign-in) who can upgrade to a full account later. */
+export type AuthUser = { id: string; email: string; anonymous: boolean };
 export type VerifyToken = (token: string) => Promise<AuthUser>;
 
 /**
@@ -16,14 +17,13 @@ export function supabaseVerifier(supabaseUrl: string, keys?: JWTVerifyGetKey): V
       audience: 'authenticated',
       algorithms: ['ES256', 'RS256'],
     });
-    if (
-      typeof payload.sub !== 'string' ||
-      !payload.sub ||
-      payload.role !== 'authenticated' ||
-      payload.is_anonymous === true
-    )
+    if (typeof payload.sub !== 'string' || !payload.sub || payload.role !== 'authenticated')
       throw new Error('Not a signed-in user.');
-    return { id: payload.sub, email: typeof payload.email === 'string' ? payload.email : '' };
+    return {
+      id: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : '',
+      anonymous: payload.is_anonymous === true,
+    };
   };
 }
 

@@ -56,9 +56,30 @@ Apply `supabase/migrations/*.sql` in order (Supabase MCP `apply_migration`, the 
   - `https://branchboard-*-cresol.vercel.app/**` (preview deployments)
   - `http://localhost:3100/**` (optional, a local hosted build)
 
-**Supabase → Authentication → Sign In / Providers → Email:** turn it off. The app only offers
-Google and GitHub. With email left on, anyone holding the public key could create
-password accounts through the API.
+**Supabase → Authentication → Sign In / Providers:**
+
+- **Email:** on, with "Confirm email" on.
+- **Allow anonymous sign-ins:** on. This powers "Continue without an account". Guests can't
+  write canvases (RLS), and idle guests are deleted nightly by pg_cron. Before a public launch,
+  turn on CAPTCHA (Cloudflare Turnstile) under Auth → Attack Protection.
+- **Allow manual linking:** on. Needed for "Link Google/GitHub" and for guests upgrading
+  without losing their keys.
+
+**Email delivery (Gmail SMTP, no domain needed):**
+
+1. Create a Gmail account just for the app, for example `branchboard.app@gmail.com`.
+2. Turn on 2-Step Verification for it, then create an App password (Google Account → Security →
+   App passwords).
+3. In Supabase → Authentication → Emails → SMTP Settings, enable custom SMTP:
+   - host `smtp.gmail.com`
+   - port `465`
+   - username: the Gmail address
+   - password: the app password
+   - sender email: the Gmail address
+   - sender name: `BranchBoard`
+4. In Authentication → Rate Limits, raise "emails sent per hour", for example to 30.
+5. Optional: edit the "Confirm signup" template in Authentication →
+   Emails so they mention BranchBoard.
 
 To add another provider later: enable it in Supabase, then add one entry to `oauthProviders`
 in `src/auth.ts` and a glyph in `components/SignIn.tsx`.
@@ -87,8 +108,11 @@ node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64
 
 Preview and production share one database, so they must use the **same** encryption key.
 Changing or losing it makes every saved provider key unreadable, and users must re-enter them.
-No Supabase secret or service-role key is needed: the server queries Supabase with each
-user's own token, so RLS applies.
+All data queries use each user's own token, so RLS applies. The one exception is
+`SUPABASE_SECRET_KEY`, used only by `DELETE /api/account` to delete the verified caller. Set it
+by piping it without printing:
+`npx supabase projects api-keys --project-ref <ref> --reveal -o json`, pick the `sb_secret_`
+key, then `vercel env add SUPABASE_SECRET_KEY -e production,preview --sensitive`.
 
 ## 4. Deploy
 
