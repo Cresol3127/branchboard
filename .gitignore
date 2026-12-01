@@ -27,3 +27,4 @@ releases/*/*.tar.gz
 .vercel/
 .vercel
 .env*
+supabase/.temp/

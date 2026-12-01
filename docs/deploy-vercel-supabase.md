@@ -6,14 +6,14 @@ security invariants.
 
 ## Current setup
 
-| Item              | Value                                                             |
-| ----------------- | ----------------------------------------------------------------- |
-| Supabase project  | `branchboard`, ref `hkmtmtevunomkvehjigx`, region ap-south-1      |
-| Supabase URL      | `https://hkmtmtevunomkvehjigx.supabase.co`                        |
-| OAuth callback    | `https://hkmtmtevunomkvehjigx.supabase.co/auth/v1/callback`       |
-| Vercel project    | `branchboard` (personal account `cresol`), function region `bom1` |
-| Production domain | `branchboard-five.vercel.app` (Vercel default)                    |
-| Preview URLs      | `https://branchboard-<hash>-cresol.vercel.app`                    |
+| Item              | Value                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| Supabase project  | `branchboard`, ref `aicssairfvmebkdeawax`, region ap-south-1                                     |
+| Supabase URL      | `https://aicssairfvmebkdeawax.supabase.co`                                                       |
+| OAuth callback    | `https://aicssairfvmebkdeawax.supabase.co/auth/v1/callback`                                      |
+| Vercel project    | `branchboard` (personal account `cresol`; Supabase org `sekiro-dragons`), function region `bom1` |
+| Production domain | `branchboard-five.vercel.app` (Vercel default)                                                   |
+| Preview URLs      | `https://branchboard-<hash>-cresol.vercel.app`                                                   |
 
 ## 1. Database
 
@@ -36,7 +36,7 @@ Apply `supabase/migrations/*.sql` in order (Supabase MCP `apply_migration`, the 
    `openid`, `email` and `profile`.
 2. Credentials → Create credentials → OAuth client ID → Web application.
 3. Authorized JavaScript origins: `https://branchboard-five.vercel.app`.
-4. Authorized redirect URIs: `https://hkmtmtevunomkvehjigx.supabase.co/auth/v1/callback`.
+4. Authorized redirect URIs: `https://aicssairfvmebkdeawax.supabase.co/auth/v1/callback`.
 5. Copy the Client ID and Client secret into Supabase → Authentication → Sign In / Providers →
    Google, then enable it.
 6. While the consent screen is in "Testing", add yourself under Test users, or publish the app.
@@ -44,7 +44,7 @@ Apply `supabase/migrations/*.sql` in order (Supabase MCP `apply_migration`, the 
 **GitHub** (GitHub → Settings → Developer settings → OAuth Apps → New OAuth App):
 
 1. Homepage URL: `https://branchboard-five.vercel.app`.
-2. Authorization callback URL: `https://hkmtmtevunomkvehjigx.supabase.co/auth/v1/callback`.
+2. Authorization callback URL: `https://aicssairfvmebkdeawax.supabase.co/auth/v1/callback`.
 3. Generate a client secret. Copy the Client ID and secret into Supabase → Authentication →
    Sign In / Providers → GitHub, then enable it.
 
