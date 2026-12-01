@@ -13,6 +13,7 @@ import {
   canConnect,
   contextFor,
   estimateTokens,
+  isEdgeLocked,
   layoutNodes,
   resolveNodeCollisions,
 } from './graph';
@@ -420,6 +421,8 @@ type State = {
   settleNodes: (ids: string[]) => void;
   sizeToContent: (id: string, height: number) => void;
   edgesChange: (changes: EdgeChange[]) => void;
+  /** Remove one connection (undoable). False when its target already has an answer. */
+  disconnect: (edgeId: string) => boolean;
   addNode: (type: BoardNode['type'], position: XYPosition) => string;
   updateNode: (id: string, data: Partial<NodeData>, checkpoint?: boolean) => void;
   editMessage: (id: string, messageId: string, content: string) => boolean;
@@ -1378,7 +1381,27 @@ export const useStore = create<State>((set, get) => {
         ),
       }));
     },
-    edgesChange: (changes) => mutate((b) => ({ ...b, edges: applyEdgeChanges(changes, b.edges) })),
+    edgesChange: (changes) =>
+      mutate((b) => ({
+        ...b,
+        // Edges into answered cards are locked: ignore removals of those.
+        edges: applyEdgeChanges(
+          changes.filter(
+            (c) =>
+              c.type !== 'remove' ||
+              !isEdgeLocked(b.edges.find((e) => e.id === c.id) ?? { target: '' }, b.nodes),
+          ),
+          b.edges,
+        ),
+      })),
+    disconnect: (edgeId) => {
+      const b = currentBoard(get());
+      const edge = b.edges.find((e) => e.id === edgeId);
+      if (!edge || isEdgeLocked(edge, b.nodes)) return false;
+      checkpoint();
+      mutate((board) => ({ ...board, edges: board.edges.filter((e) => e.id !== edgeId) }));
+      return true;
+    },
     setViewport: (viewport) => mutate((b) => ({ ...b, viewport })),
     addNode: (type, position) => {
       checkpoint();
@@ -1557,7 +1580,12 @@ export const useStore = create<State>((set, get) => {
           b.nodes,
           new Set(selection?.nodes || b.nodes.filter((n) => n.selected).map((n) => n.id)),
         ),
-        edgeIds = new Set(selection?.edges || b.edges.filter((e) => e.selected).map((e) => e.id));
+        edgeIds = new Set(
+          (selection?.edges || b.edges.filter((e) => e.selected).map((e) => e.id)).filter((id) => {
+            const edge = b.edges.find((e) => e.id === id);
+            return edge && !isEdgeLocked(edge, b.nodes);
+          }),
+        );
       if (!ids.size && !edgeIds.size) return;
       checkpoint();
       ids.forEach((id) => controllers.get(id)?.abort());

@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Disconnecting cards is clearer: hover a connection and press × to remove it. Once the card a
+  connection feeds has an answer, the connection is locked (the answer was already built from it),
+  and the lock says so.
 - Merging is simpler: every card has a Merge button. Mark any number of cards, check them in a
   small overlay, and confirm to get one new empty card that sees all of them.
 - Branches fan out evenly: the first follow-up sits under its card, and the next ones alternate to

@@ -49,10 +49,8 @@ import {
   ZoomOut,
   MoreHorizontal,
   Type,
-  Unlink,
   Link2,
   Menu as MenuIcon,
-  ArrowRight,
   AlertTriangle,
   MessageSquarePlus,
   Scan,
@@ -374,7 +372,6 @@ function Workspace() {
       }),
     [board.edges, edgeFamilies, related],
   );
-  const selectedEdge = board.edges.find((edge) => edge.selected);
   const fit = useCallback(() => {
     const b = currentBoard(useStore.getState());
     const saveViewport = () => {
@@ -1470,42 +1467,6 @@ function Workspace() {
           />
           <MergeBasket />
           <TokenComparison />
-          {selectedEdge && (
-            <div
-              className="edge-preview nodrag nopan"
-              role="region"
-              aria-label="Connection context"
-            >
-              <GitBranch size={15} />
-              {(() => {
-                const from = board.nodes.find((n) => n.id === selectedEdge.source);
-                const to = board.nodes.find((n) => n.id === selectedEdge.target);
-                return (
-                  <span>
-                    <span className="edge-preview-cards">
-                      <strong>{from ? nodeLabel(from) : 'Missing card'}</strong>
-                      <ArrowRight size={14} aria-label="to" />
-                      <strong>{to ? nodeLabel(to) : 'Missing card'}</strong>
-                    </span>
-                    <small>
-                      {selectedEdge.data?.historyMessageIds
-                        ? 'Shares context up to the branched turn'
-                        : 'Shares all context from the parent'}
-                    </small>
-                  </span>
-                );
-              })()}
-              <IconButton
-                label="Disconnect nodes"
-                onClick={() => {
-                  state.checkpoint();
-                  state.edgesChange([{ type: 'remove', id: selectedEdge.id }]);
-                }}
-              >
-                <Unlink size={16} />
-              </IconButton>
-            </div>
-          )}
         </section>
       </main>
       <Presence duration={motion.spatial.fast.duration}>
