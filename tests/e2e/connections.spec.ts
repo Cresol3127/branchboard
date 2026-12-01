@@ -102,7 +102,8 @@ test('automatic connections run centre to centre between card borders with famil
   expect(onBorder(ends[1])).toBe(true);
 
   await clickEdge(page, edge);
-  await expect(page.getByRole('region', { name: 'Connection context' })).toBeVisible();
+  // A selected connection shows its control: × to disconnect (this card has no answer yet).
+  await expect(page.getByRole('button', { name: 'Disconnect cards' })).toBeVisible();
   await expect
     .poll(() =>
       edge.locator('.react-flow__edge-path').evaluate((path) => getComputedStyle(path).strokeWidth),

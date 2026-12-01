@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composerTarget, destinationId, draftKey } from '../src/composer';
-import { absolutePosition, contextFor, estimateTokens } from '../src/graph';
+import { absolutePosition, contextFor, estimateTokens, isEdgeLocked } from '../src/graph';
 import { providerDefinitions, providerIds } from '../src/providers';
 import { emptyOrganization } from '../src/organization';
 import type { Board } from '../src/types';
@@ -1597,5 +1597,47 @@ describe('merging marked cards', () => {
     const [a, b] = [s.addNode('chat', { x: 0, y: 0 }), s.addNode('chat', { x: 500, y: 0 })];
     store.useStore.setState({ streaming: { [a]: true } });
     expect(s.mergeCards([a, b])).toBe('');
+  });
+});
+
+describe('disconnecting', () => {
+  const answered = (text = 'Answer') => [
+    { id: 'q', role: 'user' as const, content: 'Question' },
+    { id: 'a', role: 'assistant' as const, content: text },
+  ];
+
+  it('removes a connection into a card that has no answer, in one undo step', () => {
+    const s = store.useStore.getState();
+    const [note, chat] = [s.addNode('note', { x: 0, y: 0 }), s.addNode('chat', { x: 500, y: 0 })];
+    s.connect(note, chat);
+    const edge = board().edges.find((e) => e.target === chat)!;
+    expect(s.disconnect(edge.id)).toBe(true);
+    expect(board().edges.some((e) => e.id === edge.id)).toBe(false);
+    store.useStore.getState().undo();
+    expect(board().edges.some((e) => e.id === edge.id)).toBe(true);
+  });
+
+  it('locks connections into answered cards everywhere a removal can come from', () => {
+    const s = store.useStore.getState();
+    const [note, chat] = [s.addNode('note', { x: 0, y: 0 }), s.addNode('chat', { x: 500, y: 0 })];
+    s.connect(note, chat);
+    s.updateNode(chat, { messages: answered() });
+    const edge = board().edges.find((e) => e.target === chat)!;
+    expect(isEdgeLocked(edge, board().nodes)).toBe(true);
+    expect(s.disconnect(edge.id)).toBe(false);
+    s.edgesChange([{ type: 'remove', id: edge.id }]);
+    expect(board().edges.some((e) => e.id === edge.id)).toBe(true);
+    store.useStore.getState().removeSelected({ nodes: [], edges: [edge.id] });
+    expect(board().edges.some((e) => e.id === edge.id)).toBe(true);
+  });
+
+  it('a question still waiting for its answer can be disconnected', () => {
+    const s = store.useStore.getState();
+    const [note, chat] = [s.addNode('note', { x: 0, y: 0 }), s.addNode('chat', { x: 500, y: 0 })];
+    s.connect(note, chat);
+    s.updateNode(chat, { messages: [{ id: 'q', role: 'user', content: 'Question' }] });
+    const edge = board().edges.find((e) => e.target === chat)!;
+    expect(isEdgeLocked(edge, board().nodes)).toBe(false);
+    expect(s.disconnect(edge.id)).toBe(true);
   });
 });

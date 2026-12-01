@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Unlink } from 'lucide-react';
+import { Lock, Unlink } from 'lucide-react';
 import { currentBoard, useStore } from '../store';
-import { canConnect } from '../graph';
+import { canConnect, isEdgeLocked } from '../graph';
 import { nodeLabel } from '../nodeLabel';
 import type { BoardNode } from '../types';
 import { IconButton, Modal } from './ui';
@@ -57,10 +57,24 @@ export function ConnectModal({
   };
 
   const handleDisconnect = (edgeId: string) => {
-    state.checkpoint();
-    state.edgesChange([{ type: 'remove', id: edgeId }]);
-    useStore.setState({ toast: 'Connection removed.' });
+    if (state.disconnect(edgeId)) useStore.setState({ toast: 'Connection removed.' });
   };
+  /** Unlink, or a lock when the card it feeds already has an answer. */
+  const unlinkControl = (edgeId: string, edge: { target: string }, name: string) =>
+    isEdgeLocked(edge, board.nodes) ? (
+      <span
+        className="connect-locked"
+        role="img"
+        aria-label={`Locked: ${name} already has an answer built from this context`}
+        title="Locked: the card this feeds already has an answer built from this context"
+      >
+        <Lock size={16} aria-hidden="true" />
+      </span>
+    ) : (
+      <IconButton label={`Disconnect from ${name}`} onClick={() => handleDisconnect(edgeId)}>
+        <Unlink size={16} />
+      </IconButton>
+    );
 
   return (
     <Modal
@@ -71,7 +85,9 @@ export function ConnectModal({
     >
       <div className="connect-modal-body">
         <p className="connect-modal-description">
-          Context flows from a parent card into its children.
+          A connection sends a card's context to another card, even far across the canvas. It shapes
+          answers the receiving card gives next. Cards that already have an answer keep their
+          connections.
         </p>
 
         {/* Existing Connections */}
@@ -88,12 +104,7 @@ export function ConnectModal({
                       <span className="connect-direction-badge">Sends to</span>
                       <strong className="connect-modal-item-title">{nodeLabel(target)}</strong>
                     </div>
-                    <IconButton
-                      label={`Disconnect from ${nodeLabel(target)}`}
-                      onClick={() => handleDisconnect(e.id)}
-                    >
-                      <Unlink size={16} />
-                    </IconButton>
+                    {unlinkControl(e.id, e, nodeLabel(target))}
                   </li>
                 );
               })}
@@ -106,12 +117,7 @@ export function ConnectModal({
                       <span className="connect-direction-badge">Receives from</span>
                       <strong className="connect-modal-item-title">{nodeLabel(src)}</strong>
                     </div>
-                    <IconButton
-                      label={`Disconnect from ${nodeLabel(src)}`}
-                      onClick={() => handleDisconnect(e.id)}
-                    >
-                      <Unlink size={16} />
-                    </IconButton>
+                    {unlinkControl(e.id, e, nodeLabel(src))}
                   </li>
                 );
               })}

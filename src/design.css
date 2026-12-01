@@ -949,23 +949,6 @@ kbd {
   box-shadow: var(--bar-shadow);
   font-size: var(--type-body);
 }
-.edge-preview-cards {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.edge-preview-cards > strong {
-  overflow: hidden;
-  max-width: 22ch;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.edge-preview-cards > svg {
-  flex: none;
-  color: var(--muted);
-}
 .edge-preview small {
   margin-top: 2px;
   font-size: var(--type-small);
@@ -1065,4 +1048,40 @@ kbd {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Connection control: × at the middle of a line, or a lock when its card has an answer. */
+.edge-control {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--elevation-popup);
+  color: var(--text);
+  box-shadow: var(--bar-shadow);
+  cursor: pointer;
+  pointer-events: all;
+}
+.edge-control:hover {
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.edge-control.locked {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.edge-control.locked:hover {
+  background: var(--elevation-popup);
+  color: var(--muted);
+}
+.connect-locked {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
 }

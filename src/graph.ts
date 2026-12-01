@@ -248,3 +248,17 @@ export function layoutNodes(nodes: BoardNode[], edges: Edge[]) {
     return { ...n, position: { x: columns.get(level)!, y } };
   });
 }
+
+/**
+ * A connection decides what context a card sees when it is asked, regenerated or branched.
+ * Once a card holds an answer, that answer was built from the context it had, so removing
+ * the connection would change nothing it shows: edges into answered cards are locked.
+ * Empty cards and cards whose question has no answer yet can still be disconnected.
+ */
+export function isEdgeLocked(edge: Pick<Edge, 'target'>, nodes: BoardNode[]) {
+  const target = nodes.find((n) => n.id === edge.target);
+  return Boolean(
+    target?.type === 'chat' &&
+    target.data.messages.some((m) => m.role === 'assistant' && m.content.trim()),
+  );
+}

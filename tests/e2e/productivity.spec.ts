@@ -233,8 +233,8 @@ test('double-click quick creation, automatic drag-drop branching, connection ins
   await page.waitForTimeout(300);
   const edge = page.locator('.react-flow__edge').last();
   await clickEdge(page, edge);
-  await expect(page.getByRole('region', { name: 'Connection context' })).toContainText('alpha');
-  await page.getByRole('button', { name: 'Disconnect nodes', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Connection context' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Disconnect cards', exact: true }).click();
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.react-flow__edge')).toHaveCount(2);
