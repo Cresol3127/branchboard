@@ -6,7 +6,18 @@ import path from 'node:path';
 const directory = path.resolve(process.env.SCREENSHOT_DIR || 'screenshots');
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch();
+// Start past the first-run tour.
+const storageState = {
+  cookies: [],
+  origins: [
+    {
+      origin: 'http://localhost:3000',
+      localStorage: [{ name: 'branchboard.tour', value: 'done' }],
+    },
+  ],
+};
 const page = await browser.newPage({
+  storageState,
   viewport: { width: 1440, height: 960 },
   colorScheme: 'light',
   reducedMotion: 'reduce',
@@ -827,6 +838,7 @@ try {
   await command('Fit canvas');
   await capture('85-forest-tablet.png');
   const phone = await browser.newPage({
+    storageState,
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -1024,6 +1036,7 @@ try {
   // Freeze real CSS transitions halfway through; the isolated clock prevents an
   // exiting subtree's cleanup timer from racing its screenshot under CPU load.
   const motionPage = await browser.newPage({
+    storageState,
     viewport: { width: 1440, height: 960 },
     colorScheme: 'light',
     reducedMotion: 'no-preference',
@@ -1114,6 +1127,7 @@ try {
 
   // Windowed workspace and connection visuals use an isolated fresh profile.
   const windowPage = await browser.newPage({
+    storageState,
     viewport: { width: 1440, height: 960 },
     colorScheme: 'light',
     reducedMotion: 'reduce',

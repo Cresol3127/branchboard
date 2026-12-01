@@ -418,6 +418,7 @@ test('touch long-press opens canvas actions without switching canvases or activa
   });
   const page = await context.newPage();
   try {
+    await page.addInitScript(() => localStorage.setItem('branchboard.tour', 'done'));
     await page.addInitScript(
       (base) => localStorage.setItem('branchboard.workspace.v1', JSON.stringify(base)),
       workspace,

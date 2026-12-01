@@ -1,0 +1,302 @@
+/*
+ * First-run spotlight tour.
+ * The page is dimmed by the spotlight's own outer shadow, so the highlighted area stays live
+ * and sharp. The card is an M3 rich tooltip; the welcome card is the one expressive moment.
+ */
+.tour {
+  --tour-scrim: rgb(0 0 0 / 0.58);
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  animation: motion-fade-in var(--motion-effects-slow) var(--ease-effects-slow);
+}
+.tour[data-present='false'] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-effects-default) var(--ease-effects-default);
+}
+
+/* Spotlight: a primary ring with a soft halo, morphing between targets on the spatial curve. */
+.tour-spotlight {
+  position: fixed;
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-primary),
+    0 0 0 8px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent),
+    0 0 0 100vmax var(--tour-scrim);
+  pointer-events: none;
+  transition:
+    left var(--motion-spatial-default) var(--ease-spatial-default),
+    top var(--motion-spatial-default) var(--ease-spatial-default),
+    width var(--motion-spatial-default) var(--ease-spatial-default),
+    height var(--motion-spatial-default) var(--ease-spatial-default),
+    border-radius var(--motion-spatial-default) var(--ease-spatial-default);
+}
+.tour-spotlight[data-pill] {
+  border-radius: var(--radius-full);
+}
+.tour-spotlight[data-empty] {
+  box-shadow: 0 0 0 100vmax var(--tour-scrim);
+}
+
+/* Card */
+.tour-card {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px 20px 16px 24px;
+  border-radius: var(--radius-card);
+  background: var(--elevation-popup);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--popup-shadow);
+  transition:
+    left var(--motion-spatial-default) var(--ease-spatial-default),
+    top var(--motion-spatial-default) var(--ease-spatial-default);
+}
+.tour-content {
+  animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+}
+.tour-card h2 {
+  margin: 0 40px 8px 0;
+  font-size: var(--type-large);
+  line-height: 24px;
+  font-weight: 600;
+}
+.tour-card p {
+  margin: 0;
+}
+.tour-body {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--type-body);
+  line-height: 20px;
+}
+.tour-hint {
+  margin-top: 12px !important;
+  padding: 10px 12px;
+  border-radius: var(--radius-field);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: var(--type-small);
+  line-height: 16px;
+}
+.tour-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.tour-close:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+/* Welcome: larger, centred, carrying the brand mark. */
+.tour-card[data-welcome] {
+  width: min(400px, calc(100vw - 32px));
+  padding: 32px 24px 20px;
+  text-align: center;
+}
+.tour-card[data-welcome] h2 {
+  margin: 20px 0 8px;
+  font-size: var(--type-title);
+  line-height: 28px;
+  font-weight: 500;
+}
+.tour-card[data-welcome] .tour-body {
+  max-width: 32ch;
+  margin-inline: auto;
+}
+.tour-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-card);
+  background: var(--brand-container);
+  color: var(--on-brand-container);
+  animation: tour-mark-in var(--motion-spatial-slow) var(--ease-spatial-slow);
+}
+@keyframes tour-mark-in {
+  from {
+    scale: 0.6;
+    rotate: -12deg;
+  }
+}
+
+/* Actions */
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.tour-card[data-welcome] .tour-actions {
+  margin-top: 28px;
+}
+.tour-spacer {
+  flex: 1;
+}
+.tour-actions button {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  font-size: var(--type-body);
+  font-weight: 500;
+}
+.tour-actions .text-button {
+  display: inline-block;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
+.tour-actions .text-button:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+}
+.tour-actions .primary {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+.tour-actions .tour-tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+/* Segmented progress: the current step stretches into a pill. */
+.tour-progress {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tour-progress span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-outline-variant);
+  transition:
+    width var(--motion-spatial-fast) var(--ease-spatial-fast),
+    background-color var(--motion-effects-fast) var(--ease-effects-fast);
+}
+.tour-progress span[data-state='done'] {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent);
+}
+.tour-progress span[data-state='current'] {
+  width: 20px;
+  background: var(--md-sys-color-primary);
+}
+
+@media (max-width: 700px) {
+  .tour-progress span {
+    width: 5px;
+  }
+  .tour-progress span[data-state='current'] {
+    width: 14px;
+  }
+}
+
+.tour[data-reduced-motion],
+.tour[data-reduced-motion] .tour-content,
+.tour[data-reduced-motion] .tour-mark {
+  animation: none;
+}
+.tour[data-reduced-motion] .tour-spotlight,
+.tour[data-reduced-motion] .tour-card,
+.tour[data-reduced-motion] .tour-progress span {
+  transition: none;
+}
+
+/* Help: replay entry point. */
+.help-tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-field);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.help-tour p {
+  margin: 0;
+}
+
+/* Setup: the page stays usable while the tour waits for a connected model. */
+.tour[data-setup] {
+  pointer-events: none;
+}
+.tour[data-setup] .tour-card {
+  right: 16px;
+  bottom: 16px;
+  pointer-events: auto;
+  animation: tour-setup-in var(--motion-spatial-default) var(--ease-spatial-default);
+}
+@keyframes tour-setup-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+.tour-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px !important;
+  color: var(--md-sys-color-primary);
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.tour-waiting span {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  animation: tour-pulse 1.2s var(--ease-effects-slow) infinite alternate;
+}
+@keyframes tour-pulse {
+  to {
+    opacity: 0.25;
+    scale: 0.7;
+  }
+}
+.tour-hint[data-tone='success'] {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+@media (max-width: 700px) {
+  .tour[data-setup] .tour-card {
+    left: 16px;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour[data-setup] .tour-card,
+  .tour-waiting span {
+    animation: none;
+  }
+}
+.tour-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.tour-connect .tour-tonal {
+  min-height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-tertiary);
+  color: var(--md-sys-color-on-tertiary);
+  font-size: var(--type-body);
+  font-weight: 500;
+}

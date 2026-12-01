@@ -9,6 +9,7 @@ import './workspace.css';
 import './motion.css';
 import './launcher.css';
 import './popups.css';
+import './tour.css';
 import './design.css';
 import App from './App';
 import { applyAppearance } from './appearance';
