@@ -33,6 +33,8 @@ import type {
 } from './types';
 import {
   emptyOrganization,
+  FOLDER_COLORS,
+  nextFolderColor,
   folderSubtree,
   organizationName,
   validateOrganization,
@@ -355,6 +357,8 @@ type State = {
   organization: WorkspaceOrganization;
   createFolder: (name: string, parentId?: string) => string;
   renameFolder: (id: string, name: string) => void;
+  setFolderColor: (id: string, color: string) => void;
+  setFolderCollapsed: (id: string, collapsed: boolean) => void;
   deleteFolder: (id: string) => void;
   moveBoard: (id: string, folderId?: string) => void;
   toggleFavorite: (id: string) => void;
@@ -1013,7 +1017,12 @@ export const useStore = create<State>((set, get) => {
         ...o,
         folders: [
           ...o.folders,
-          { id, name: organizationName(name), ...(parentId ? { parentId } : {}) },
+          {
+            id,
+            name: organizationName(name),
+            color: nextFolderColor(o.folders),
+            ...(parentId ? { parentId } : {}),
+          },
         ],
       }));
       return id;
@@ -1024,6 +1033,25 @@ export const useStore = create<State>((set, get) => {
       organize((o) => ({
         ...o,
         folders: o.folders.map((f) => (f.id === id ? { ...f, name: title } : f)),
+      }));
+    },
+    setFolderColor: (id, color) => {
+      checkFolder(id);
+      if (!(FOLDER_COLORS as readonly string[]).includes(color)) return;
+      organize((o) => ({
+        ...o,
+        folders: o.folders.map((f) => (f.id === id ? { ...f, color } : f)),
+      }));
+    },
+    setFolderCollapsed: (id, collapsed) => {
+      checkFolder(id);
+      organize((o) => ({
+        ...o,
+        folders: o.folders.map((f) => {
+          if (f.id !== id) return f;
+          const { collapsed: _was, ...rest } = f;
+          return collapsed ? { ...rest, collapsed: true } : rest;
+        }),
       }));
     },
     deleteFolder: (id) => {

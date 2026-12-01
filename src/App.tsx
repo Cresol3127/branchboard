@@ -43,7 +43,6 @@ import {
   Search,
   Settings as SettingsIcon,
   StickyNote,
-  Star,
   Undo2,
   Redo2,
   ZoomIn,
@@ -61,7 +60,6 @@ import { edgeFamilyColors, nodeFamilyColors } from './families';
 import { nodeLabel } from './nodeLabel';
 import { closeWorkspacePanel, useWorkspacePanels, type PanelKind } from './workspacePanels';
 import { WorkspacePanelHost } from './components/WorkspacePanelHost';
-import { CanvasListItem } from './components/CanvasListItem';
 import { CanvasActionsMenu } from './components/CanvasActionsMenu';
 import { MessageHistory } from './components/MessageHistory';
 import { CHAT_HEIGHT, currentBoard, saveWorkspace, useStore, workspaceBackup } from './store';
@@ -88,8 +86,7 @@ import { Annotations } from './components/Annotations';
 import { annotationBounds } from './annotations';
 import { CanvasExport } from './components/CanvasExport';
 import { ConversationImport } from './components/ConversationImport';
-import { WorkspaceLibrary } from './components/WorkspaceLibrary';
-import { folderPath, folderSubtree } from './organization';
+import { CanvasGroups, createGroupWith } from './components/CanvasGroups';
 import { apiFetch } from './api';
 import { requestPaletteEditor } from './components/PaletteSettings';
 import { initAuth, useAuth, useIsGuest } from './auth';
@@ -155,24 +152,6 @@ function Workspace() {
   );
   const [backups, setBackups] = useState(false);
   const [conversationImport, setConversationImport] = useState(false);
-  const [library, setLibrary] = useState<'projects' | null>(null);
-  const [folderFilter, setFolderFilter] = useState('all');
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const { folders, boardFolders, favoriteBoardIds } = state.organization;
-  const activeFolderFilter = folders.some((f) => f.id === folderFilter)
-    ? folderFilter
-    : folderFilter === 'unfiled'
-      ? 'unfiled'
-      : 'all';
-  const visibleFolders = folderSubtree(activeFolderFilter, folders);
-  const visibleBoards = state.boards.filter(
-    (b) =>
-      (!favoritesOnly || favoriteBoardIds.includes(b.id)) &&
-      (activeFolderFilter === 'all' ||
-        (activeFolderFilter === 'unfiled'
-          ? !boardFolders[b.id]
-          : visibleFolders.has(boardFolders[b.id]))),
-  );
   const [exportFormat, setExportFormat] = useState<'png' | 'pdf' | null>(null);
   const [annotationsOpen, setAnnotationsOpen] = useState(false);
   const [readyBoardId, setReadyBoardId] = useState<string | null>(null);
@@ -738,9 +717,9 @@ function Workspace() {
       run: () => openPanel('layers', () => setAnnotationsOpen(true)),
     },
     { label: 'New canvas', run: state.newBoard },
-    { label: 'Projects & folders', run: () => openPanel('library', () => setLibrary('projects')) },
+    { label: 'New canvas group', run: () => createGroupWith(useStore.getState().currentId) },
     {
-      label: favoriteBoardIds.includes(board.id)
+      label: state.organization.favoriteBoardIds.includes(board.id)
         ? 'Unfavorite current canvas'
         : 'Favorite current canvas',
       run: () => state.toggleFavorite(board.id),
@@ -980,85 +959,19 @@ function Workspace() {
             className="board-link new-board"
             aria-label="New board"
             title="New canvas"
-            onClick={() => {
-              state.newBoard();
-              if (folders.some((f) => f.id === activeFolderFilter))
-                state.moveBoard(useStore.getState().currentId, activeFolderFilter);
-              setFavoritesOnly(false);
-            }}
+            onClick={state.newBoard}
           >
             <Plus size={24} />
             <span>New canvas</span>
           </button>
-          <div className="workspace-section">
-            <button
-              className="nav-row"
-              onClick={() =>
-                togglePanel('library', () => openPanel('library', () => setLibrary('projects')))
-              }
-            >
-              <FolderOpen size={18} aria-hidden />
-              <span>Projects & folders</span>
-            </button>
-            <div className="filter-chips" role="group" aria-label="Show canvases">
-              <button
-                aria-pressed={activeFolderFilter === 'all'}
-                onClick={() => setFolderFilter('all')}
-              >
-                All
-              </button>
-              <button
-                aria-pressed={activeFolderFilter === 'unfiled'}
-                onClick={() => setFolderFilter('unfiled')}
-              >
-                Unfiled
-              </button>
-              <button
-                aria-label="Favorites"
-                title="Favorites"
-                aria-pressed={favoritesOnly}
-                onClick={() => setFavoritesOnly((value) => !value)}
-              >
-                <Star size={16} aria-hidden fill={favoritesOnly ? 'currentColor' : 'none'} />
-              </button>
-            </div>
-            {folders.length > 0 && (
-              <select
-                aria-label="Filter canvases by project or folder"
-                className="folder-filter"
-                value={activeFolderFilter}
-                onChange={(e) => setFolderFilter(e.target.value)}
-              >
-                <option value="all">All projects</option>
-                <option value="unfiled">Unfiled</option>
-                {[...folders]
-                  .sort((a, b) =>
-                    folderPath(a.id, folders).localeCompare(folderPath(b.id, folders)),
-                  )
-                  .map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {folderPath(f.id, folders)}
-                    </option>
-                  ))}
-              </select>
-            )}
-          </div>
-          <nav aria-label="Boards">
-            <p className="section-label">Your canvases</p>
-            {visibleBoards.map((b) => (
-              <CanvasListItem
-                key={b.id}
-                name={b.name || 'Untitled canvas'}
-                number={state.boards.findIndex((item) => item.id === b.id) + 1}
-                active={b.id === board.id}
-                menuOpen={canvasMenu?.boardId === b.id}
-                onSelect={() => state.switchBoard(b.id)}
-                onMenu={(x, y) => setCanvasMenu({ boardId: b.id, x, y })}
-              />
-            ))}
-            {!visibleBoards.length && (
-              <p className="muted empty-boards">No canvases match these filters.</p>
-            )}
+          <nav aria-label="Boards" className="canvas-list">
+            <CanvasGroups
+              boards={state.boards}
+              currentId={board.id}
+              menuBoardId={canvasMenu?.boardId}
+              onSelect={(id) => state.switchBoard(id)}
+              onMenu={(boardId, x, y) => setCanvasMenu({ boardId, x, y })}
+            />
           </nav>
           <div className="sidebar-bottom">
             <button
@@ -1564,7 +1477,6 @@ function Workspace() {
           />
         )}
       </Presence>
-      <Presence>{library && <WorkspaceLibrary onClose={() => setLibrary(null)} />}</Presence>
       <Presence>
         {backups && (
           <Backups

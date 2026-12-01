@@ -6,6 +6,10 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Projects and folders are now colour-coded groups in the sidebar, like browser tab groups.
+  Make one with the new-group button (it takes the open canvas), name it in place, click its
+  header to collapse it, and drag canvases onto it or use "Move to group". Your existing
+  folders appear as groups.
 - The message bar is quieter: a single context line shows where your message goes, which model
   answers, and how many cards it will see ("Sees 3 cards"). Explanations appear only when
   something needs your attention.

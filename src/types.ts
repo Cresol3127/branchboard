@@ -80,7 +80,15 @@ export type Board = {
 };
 
 export type Snapshot = { id: string; name: string; createdAt: number; board: Board };
-export type WorkspaceFolder = { id: string; name: string; parentId?: string };
+export type WorkspaceFolder = {
+  id: string;
+  name: string;
+  parentId?: string;
+  /** Group colour, one of `FOLDER_COLORS` (older backups have none). */
+  color?: string;
+  /** The group's canvases are hidden in the sidebar. */
+  collapsed?: boolean;
+};
 export type CanvasTemplate = { id: string; name: string; createdAt: number; board: Board };
 export type WorkspaceOrganization = {
   folders: WorkspaceFolder[];

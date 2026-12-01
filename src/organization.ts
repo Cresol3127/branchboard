@@ -1,5 +1,16 @@
 import type { Board, WorkspaceFolder, WorkspaceOrganization } from './types';
 
+/** Colours a group can wear (the same families connections use). */
+export const FOLDER_COLORS = ['sage', 'blue', 'amber', 'rose', 'violet', 'teal'] as const;
+
+/** The first colour not yet used by a group, cycling when all six are taken. */
+export function nextFolderColor(folders: WorkspaceFolder[]) {
+  const used = new Map<string, number>(FOLDER_COLORS.map((c) => [c, 0]));
+  for (const f of folders)
+    if (f.color && used.has(f.color)) used.set(f.color, used.get(f.color)! + 1);
+  return FOLDER_COLORS.reduce((best, c) => (used.get(c)! < used.get(best)! ? c : best));
+}
+
 export const emptyOrganization = (): WorkspaceOrganization => ({
   folders: [],
   boardFolders: {},
@@ -70,6 +81,10 @@ export function validateOrganization(
       id: f.id,
       name: organizationName(f.name),
       ...(f.parentId !== undefined ? { parentId: f.parentId } : {}),
+      ...(typeof f.color === 'string' && (FOLDER_COLORS as readonly string[]).includes(f.color)
+        ? { color: f.color }
+        : {}),
+      ...(f.collapsed === true ? { collapsed: true } : {}),
     };
   });
   for (const f of folders) {

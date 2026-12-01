@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, FolderInput, FolderOpen, Star, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, FolderInput, FolderOpen, FolderPlus, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
 import { folderPath } from '../organization';
 import { Menu } from './ui';
 import { useWorkspacePanels } from '../workspacePanels';
 import { useIsPresent } from './Motion';
+import { createGroupWith } from './CanvasGroups';
 
 export function CanvasActionsMenu({
   boardId,
@@ -97,7 +98,7 @@ export function CanvasActionsMenu({
     <Menu
       x={x}
       y={y}
-      label={`${moving ? 'Move canvas to project' : 'Canvas actions'}: ${name}`}
+      label={`${moving ? 'Move canvas to group' : 'Canvas actions'}: ${name}`}
       className="canvas-actions-menu"
       onClose={onClose}
     >
@@ -116,7 +117,7 @@ export function CanvasActionsMenu({
             Back
           </button>
           {[
-            { id: '', name: 'Unfiled' },
+            { id: '', name: 'No group' },
             ...folders.map((folder) => ({
               id: folder.id,
               name: folderPath(folder.id, organization.folders),
@@ -143,11 +144,16 @@ export function CanvasActionsMenu({
               )}
             </button>
           ))}
-          {!folders.length && (
-            <p className="canvas-menu-caption">
-              Create a project in Projects &amp; folders to add a destination.
-            </p>
-          )}
+          <button
+            role="menuitem"
+            onClick={() => {
+              createGroupWith(boardId);
+              onClose();
+            }}
+          >
+            <FolderPlus size={17} aria-hidden="true" />
+            New group…
+          </button>
         </>
       ) : (
         <>
@@ -168,7 +174,7 @@ export function CanvasActionsMenu({
             }}
           >
             <FolderInput size={17} aria-hidden="true" />
-            Move to project
+            Move to group
           </button>
           <button role="menuitem" className="danger" onClick={onDelete}>
             <Trash2 size={17} aria-hidden="true" />
