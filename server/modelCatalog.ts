@@ -3,9 +3,9 @@ import {
   validModelId,
   type CatalogEntry,
   type ModelCatalog,
-} from '../src/modelCatalog';
-import { MODEL_REFRESH_INTERVAL } from '../src/modelDiscovery';
-import { latestGenerationModels, type GenerationModel } from '../src/modelGeneration';
+} from '../src/modelCatalog.js';
+import { MODEL_REFRESH_INTERVAL } from '../src/modelDiscovery.js';
+import { latestGenerationModels, type GenerationModel } from '../src/modelGeneration.js';
 
 const REGISTRY_URL = 'https://models.dev/api.json';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/models';

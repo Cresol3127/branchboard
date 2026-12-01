@@ -1,5 +1,5 @@
-import type { ProviderId, PublicProvider } from './providers';
-import { MODEL_REFRESH_INTERVAL, type ModelDiscovery } from './modelDiscovery';
+import type { ProviderId, PublicProvider } from './providers.js';
+import { MODEL_REFRESH_INTERVAL, type ModelDiscovery } from './modelDiscovery.js';
 
 export const catalogProviderIds = [
   'openai',

@@ -1,0 +1,16 @@
+# Never upload local secrets or local-only data to Vercel.
+branchboard.providers.json
+branchboard.providers.json.*
+.env
+.env.*
+!.env.example
+data/
+releases/
+node_modules/
+dist/
+dist-server/
+test-results/
+playwright-report/
+screenshots/
+docs/images/
+*.tar.gz

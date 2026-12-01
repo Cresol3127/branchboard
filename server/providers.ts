@@ -7,10 +7,10 @@ import {
   providerIds,
   type ProviderId,
   type AIConfig,
-} from '../src/providers';
-import { sseData, jsonLines } from './stream';
-import { reportedUsage } from '../src/tokenUsage';
-import type { TokenUsage } from '../src/types';
+} from '../src/providers.js';
+import { sseData, jsonLines } from './stream.js';
+import { reportedUsage } from '../src/tokenUsage.js';
+import type { TokenUsage } from '../src/types.js';
 
 export type ProviderConfig = { apiKey: string; baseURL: string; model: string; models: string[] };
 export type ProviderOptions = {
@@ -65,8 +65,19 @@ function validatePatch(value: unknown): Partial<ProviderConfig> {
   return result;
 }
 
-export function providerRegistry(options: ProviderOptions) {
-  let configs = Object.fromEntries(
+export type Registry = {
+  mode: 'local' | 'hosted';
+  publicConfig(): AIConfig;
+  update(id: ProviderId, value: unknown): Promise<void>;
+  ready(id: ProviderId): boolean;
+  get(id: ProviderId): ProviderConfig;
+  /** Re-read saved settings, to detect a change made while a request was running. */
+  fresh(id: ProviderId): Promise<ProviderConfig>;
+  discover(id: ProviderId, models: string[]): void;
+};
+
+function defaultConfigs(options: ProviderOptions) {
+  return Object.fromEntries(
     providerIds.map((id) => [
       id,
       {
@@ -85,6 +96,88 @@ export function providerRegistry(options: ProviderOptions) {
       },
     ]),
   ) as Record<ProviderId, ProviderConfig>;
+}
+
+function buildRegistry(
+  initial: Record<ProviderId, ProviderConfig>,
+  settings: {
+    mode: 'local' | 'hosted';
+    discovered: Map<ProviderId, string[]>;
+    /** Validate a patch for this mode before saving (hosted endpoint rules). */
+    check?: (id: ProviderId, next: ProviderConfig, patch: Partial<ProviderConfig>) => Promise<void>;
+    persist: (next: Record<ProviderId, ProviderConfig>, id: ProviderId) => Promise<void>;
+    reload: (id: ProviderId) => Promise<ProviderConfig>;
+  },
+): Registry {
+  let configs = initial;
+  const { discovered } = settings;
+  const hosted = settings.mode === 'hosted';
+  const ready = (id: ProviderId, p = configs[id]) =>
+    !(hosted && id === 'ollama') &&
+    Boolean(p.baseURL && (id === 'ollama' || p.apiKey) && (id !== 'custom' || p.model));
+  const publicConfig = (): AIConfig => ({
+    mode: settings.mode,
+    configured: providerIds.some((id) => id !== 'ollama' && ready(id)),
+    model: configs.openai.model,
+    providers: providerIds.map((id) => ({
+      id,
+      name: providerDefinitions[id].name,
+      configured: ready(id),
+      hasKey: Boolean(configs[id].apiKey),
+      baseURL: configs[id].baseURL,
+      models: [
+        ...new Set([
+          ...(discovered.get(id) ?? providerDefinitions[id].models),
+          ...configs[id].models,
+          ...(configs[id].model ? [configs[id].model] : []),
+        ]),
+      ],
+      extraModels: configs[id].models,
+      defaultModel: configs[id].model,
+      ...(hosted && id === 'ollama' ? { localOnly: true } : {}),
+    })),
+  });
+  // Serialize updates so parallel settings saves cannot overwrite one another.
+  let pending = Promise.resolve();
+  const update = (id: ProviderId, value: unknown) => {
+    const patch = validatePatch(value);
+    const task = pending.then(async () => {
+      const current = configs[id];
+      // Moving a saved key to a new endpoint must be an explicit choice: otherwise a request
+      // that only changes baseURL would make the server send the existing key elsewhere.
+      if (
+        patch.baseURL !== undefined &&
+        patch.baseURL !== current.baseURL &&
+        patch.apiKey === undefined &&
+        current.apiKey
+      )
+        throw new Error(
+          'Enter the API key again to change the base URL. A saved key is never sent to a new endpoint.',
+        );
+      const nextConfig = { ...current, ...patch };
+      await settings.check?.(id, nextConfig, patch);
+      const next = { ...configs, [id]: nextConfig };
+      await settings.persist(next, id);
+      configs = next;
+      discovered.delete(id);
+    });
+    pending = task.catch(() => {});
+    return task;
+  };
+  return {
+    mode: settings.mode,
+    publicConfig,
+    update,
+    ready,
+    get: (id: ProviderId) => ({ ...configs[id] }),
+    fresh: settings.reload,
+    discover: (id: ProviderId, models: string[]) => discovered.set(id, models),
+  };
+}
+
+/** Local mode: one user, settings in branchboard.providers.json (owner-only, atomic writes). */
+export function providerRegistry(options: ProviderOptions): Registry {
+  const configs = defaultConfigs(options);
   if (options.configPath) {
     try {
       const saved = JSON.parse(readFileSync(options.configPath, 'utf8'));
@@ -107,74 +200,78 @@ export function providerRegistry(options: ProviderOptions) {
         );
     }
   }
-  const discovered = new Map<ProviderId, string[]>();
-  const ready = (id: ProviderId, p = configs[id]) =>
-    Boolean(p.baseURL && (id === 'ollama' || p.apiKey) && (id !== 'custom' || p.model));
-  const publicConfig = (): AIConfig => ({
-    configured: providerIds.some((id) => id !== 'ollama' && ready(id)),
-    model: configs.openai.model,
-    providers: providerIds.map((id) => ({
-      id,
-      name: providerDefinitions[id].name,
-      configured: ready(id),
-      hasKey: Boolean(configs[id].apiKey),
-      baseURL: configs[id].baseURL,
-      models: [
-        ...new Set([
-          ...(discovered.get(id) ?? providerDefinitions[id].models),
-          ...configs[id].models,
-          ...(configs[id].model ? [configs[id].model] : []),
-        ]),
-      ],
-      extraModels: configs[id].models,
-      defaultModel: configs[id].model,
-    })),
+  const registry: Registry = buildRegistry(configs, {
+    mode: 'local',
+    discovered: new Map(),
+    persist: async (next) => {
+      if (!options.configPath) return;
+      const temporary = `${options.configPath}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(
+          temporary,
+          JSON.stringify({ version: 1, providers: next }, null, 2) + '\n',
+          { mode: 0o600, flag: 'wx' },
+        );
+        await rename(temporary, options.configPath);
+      } catch {
+        await unlink(temporary).catch(() => {});
+        throw new Error('Unable to save provider config. Check project directory permissions.');
+      }
+    },
+    reload: async (id) => registry.get(id),
   });
-  // Serialize updates so parallel settings saves cannot overwrite one another.
-  let pending = Promise.resolve();
-  const update = (id: ProviderId, value: unknown) => {
-    const patch = validatePatch(value);
-    const task = pending.then(async () => {
-      const current = configs[id];
-      // Moving a saved key to a new endpoint must be an explicit choice: otherwise a request
-      // that only changes baseURL would make the server send the existing key elsewhere.
+  return registry;
+}
+
+/** Saved per-user provider settings, with keys already decrypted (hosted mode). */
+export type CredentialStore = {
+  load(): Promise<Partial<Record<ProviderId, ProviderConfig>>>;
+  save(id: ProviderId, config: ProviderConfig): Promise<void>;
+};
+
+/** Providers whose endpoint a hosted user may choose; every other one is pinned. */
+export const userEndpointProviders: ProviderId[] = ['custom', 'ollama_cloud'];
+
+/**
+ * Hosted mode: a registry for one signed-in user, loaded from their RLS-protected rows. Built-in
+ * providers always use their official endpoints, Ollama (localhost) is unavailable, and
+ * user-chosen endpoints must pass `checkEndpoint` (public HTTPS only).
+ */
+export async function hostedRegistry(
+  store: CredentialStore,
+  discovered: Map<ProviderId, string[]>,
+  checkEndpoint: (baseURL: string) => Promise<void>,
+): Promise<Registry> {
+  const pin = (id: ProviderId, config: ProviderConfig): ProviderConfig =>
+    userEndpointProviders.includes(id)
+      ? config
+      : { ...config, baseURL: id === 'ollama' ? '' : providerDefinitions[id].baseURL };
+  const read = async () => {
+    const saved = await store.load();
+    const configs = defaultConfigs({});
+    for (const id of providerIds) {
+      const row = saved[id];
+      configs[id] = pin(id, row ? { ...configs[id], ...validatePatch(row) } : configs[id]);
+    }
+    return configs;
+  };
+  return buildRegistry(await read(), {
+    mode: 'hosted',
+    discovered,
+    check: async (id, next, patch) => {
+      if (id === 'ollama')
+        throw new Error('Ollama runs on your own computer, so it is only available locally.');
       if (
         patch.baseURL !== undefined &&
-        patch.baseURL !== current.baseURL &&
-        patch.apiKey === undefined &&
-        current.apiKey
+        !userEndpointProviders.includes(id) &&
+        patch.baseURL !== providerDefinitions[id].baseURL
       )
-        throw new Error(
-          'Enter the API key again to change the base URL. A saved key is never sent to a new endpoint.',
-        );
-      const next = { ...configs, [id]: { ...current, ...patch } };
-      if (options.configPath) {
-        const temporary = `${options.configPath}.${randomUUID()}.tmp`;
-        try {
-          await writeFile(
-            temporary,
-            JSON.stringify({ version: 1, providers: next }, null, 2) + '\n',
-            { mode: 0o600, flag: 'wx' },
-          );
-          await rename(temporary, options.configPath);
-        } catch {
-          await unlink(temporary).catch(() => {});
-          throw new Error('Unable to save provider config. Check project directory permissions.');
-        }
-      }
-      configs = next;
-      discovered.delete(id);
-    });
-    pending = task.catch(() => {});
-    return task;
-  };
-  return {
-    publicConfig,
-    update,
-    ready,
-    get: (id: ProviderId) => ({ ...configs[id] }),
-    discover: (id: ProviderId, models: string[]) => discovered.set(id, models),
-  };
+        throw new Error('This provider always uses its official endpoint in the hosted app.');
+      if (userEndpointProviders.includes(id) && next.baseURL) await checkEndpoint(next.baseURL);
+    },
+    persist: async (next, id) => store.save(id, next[id]),
+    reload: async (id) => (await read())[id],
+  });
 }
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
@@ -215,6 +312,7 @@ export async function fetchModels(
   config: ProviderConfig,
   signal: AbortSignal,
   baseURL = config.baseURL,
+  redirect: RequestRedirect = 'follow',
 ): Promise<string[]> {
   const models: string[] = [];
   let page = '';
@@ -226,6 +324,7 @@ export async function fetchModels(
         // must never receive them, or any caller could redirect a key to another host.
         headers: headers(id, baseURL === config.baseURL ? config : { ...config, apiKey: '' }),
         signal,
+        redirect,
       }),
     );
     const data = await response.json();
@@ -257,7 +356,12 @@ export async function* streamChat(
   model: string,
   messages: ChatMessage[],
   signal: AbortSignal,
-  options: { maxOutputTokens?: number; onUsage?: (usage: TokenUsage) => void } = {},
+  options: {
+    maxOutputTokens?: number;
+    onUsage?: (usage: TokenUsage) => void;
+    /** Hosted mode refuses redirects so a public endpoint cannot bounce requests inward. */
+    redirect?: RequestRedirect;
+  } = {},
 ) {
   let endpoint = '/chat/completions';
   let body: object = { model, messages, stream: true };
@@ -309,6 +413,7 @@ export async function* streamChat(
       signal,
       headers: { ...headers(id, config), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      redirect: options.redirect ?? 'follow',
     }),
   );
   let finished = false;

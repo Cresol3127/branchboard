@@ -6,6 +6,23 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Hosted mode: BranchBoard can run on Vercel with Supabase accounts. Sign in with Google or
+  GitHub (more OAuth providers are one line in `src/auth.ts`); signed-out visitors see only
+  the sign-in screen. The header shows an account menu with your email, sync status and
+  Sign out. Loading, sign-in error and session-expired states are covered.
+- Hosted provider keys are per user, stored in Supabase as AES-256-GCM ciphertext bound to
+  the user and provider; the encryption key exists only in the server environment, and keys
+  are never returned to the browser. Every `/api/*` route verifies the Supabase session
+  (JWT against the project's JWKS) and answers 401 when signed out. Concurrent-stream limits
+  are per user and hold across serverless instances.
+- Hosted canvases sync to your account with a revision check: an edit made on two devices at
+  once keeps both versions (the local one as a "conflict copy"). Snapshots stay per device.
+- Hosted safety: Ollama (localhost) is unavailable, built-in providers always use their
+  official endpoints, custom endpoints must be public HTTPS (private, loopback and link-local
+  addresses are blocked, redirects refused), and the host allowlist adds only this
+  deployment's Vercel URLs.
+- Local mode (`npm run dev`, `npm start`) is unchanged and remains the default; hosted mode
+  is opt-in with `BRANCHBOARD_MODE=hosted`. Deploy runbook: `docs/deploy-vercel-supabase.md`.
 - First-run tour. The first launch dims the screen and walks through the sidebar, search,
   canvas, board tools, message bar, view controls, Models and Tips & shortcuts, one
   highlighted area at a time. With no model connected, the Models step offers "Connect a

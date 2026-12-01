@@ -61,6 +61,7 @@ import {
   validateModelCatalog,
   type ModelCatalogState,
 } from './modelCatalog';
+import { apiFetch } from './api';
 
 const uid = () => crypto.randomUUID();
 const blankBoard = (name = 'Untitled canvas'): Board => ({
@@ -441,6 +442,12 @@ type State = {
   layout: () => void;
   importBoard: (input: unknown) => void;
   importWorkspace: (input: unknown) => void;
+  /** Hosted sync: replace boards/organization with the reconciled server state. */
+  applySyncedWorkspace: (next: {
+    boards: Board[];
+    currentId?: string;
+    organization?: WorkspaceOrganization;
+  }) => void;
   snapshots: Snapshot[];
   snapshotError: string;
   createSnapshot: (name: string) => void;
@@ -1026,7 +1033,7 @@ export const useStore = create<State>((set, get) => {
       }));
       request.task = (async () => {
         try {
-          const response = await fetch(`/api/models/catalog${force ? '?refresh=1' : ''}`, {
+          const response = await apiFetch(`/api/models/catalog${force ? '?refresh=1' : ''}`, {
             signal: controller.signal,
           });
           if (!response.ok) throw new Error('Public model catalog is unavailable.');
@@ -1074,22 +1081,25 @@ export const useStore = create<State>((set, get) => {
     applyConfig: (config, changedProvider) => {
       const previous = get();
       const discovery = { ...previous.modelDiscovery };
-      const providers = config.providers.map((incoming) => {
-        const old = previous.providers.find((p) => p.id === incoming.id);
-        const unchanged =
-          old &&
-          incoming.id !== changedProvider &&
-          old.baseURL === incoming.baseURL &&
-          old.configured === incoming.configured &&
-          old.hasKey === incoming.hasKey &&
-          old.defaultModel === incoming.defaultModel &&
-          JSON.stringify(old.extraModels) === JSON.stringify(incoming.extraModels);
-        if (unchanged) return old;
-        modelRequests.get(incoming.id)?.controller.abort();
-        modelRequests.delete(incoming.id);
-        delete discovery[incoming.id];
-        return incoming;
-      });
+      // Hosted mode marks providers that need this computer (Ollama); they are not offered.
+      const providers = config.providers
+        .filter((p) => !p.localOnly)
+        .map((incoming) => {
+          const old = previous.providers.find((p) => p.id === incoming.id);
+          const unchanged =
+            old &&
+            incoming.id !== changedProvider &&
+            old.baseURL === incoming.baseURL &&
+            old.configured === incoming.configured &&
+            old.hasKey === incoming.hasKey &&
+            old.defaultModel === incoming.defaultModel &&
+            JSON.stringify(old.extraModels) === JSON.stringify(incoming.extraModels);
+          if (unchanged) return old;
+          modelRequests.get(incoming.id)?.controller.abort();
+          modelRequests.delete(incoming.id);
+          delete discovery[incoming.id];
+          return incoming;
+        });
       set({
         configured: config.configured,
         model: config.model,
@@ -1122,7 +1132,7 @@ export const useStore = create<State>((set, get) => {
           }));
           request.task = (async () => {
             try {
-              const response = await fetch(`/api/providers/${provider.id}/models`, {
+              const response = await apiFetch(`/api/providers/${provider.id}/models`, {
                 signal: controller.signal,
               });
               const result = await response.json();
@@ -1618,6 +1628,20 @@ export const useStore = create<State>((set, get) => {
         historyTarget: null,
       }));
     },
+    applySyncedWorkspace: ({ boards, currentId, organization }) => {
+      if (!boards.length) return;
+      set((s) => {
+        const id = [currentId, s.currentId].find((c) => c && boards.some((b) => b.id === c));
+        const nextId = id ?? boards[0].id;
+        const replacedCurrent = currentBoard(s) !== boards.find((b) => b.id === nextId);
+        return {
+          boards,
+          currentId: nextId,
+          organization: organization ?? s.organization,
+          ...(replacedCurrent ? { past: [], future: [], historyTarget: null } : {}),
+        };
+      });
+    },
     importWorkspace: (input) => {
       const backup = validateWorkspaceBackup(input);
       const boards = backup.boards.map((board) => copyBoard(board));
@@ -1771,7 +1795,7 @@ export const useStore = create<State>((set, get) => {
       let output = '';
       let completed = false;
       try {
-        const response = await fetch('/api/chat', {
+        const response = await apiFetch('/api/chat', {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
@@ -1877,6 +1901,12 @@ useStore.subscribe((s, previous) => {
   }
 });
 if (typeof window !== 'undefined') window.addEventListener('pagehide', saveWorkspace);
+
+/** Sign-out: stop writing this workspace to the device before its local copy is removed. */
+export function stopWorkspaceSaving() {
+  protectSavedData = true;
+  clearTimeout(timer);
+}
 
 /** True when two boards differ only in node positions (as on every drag frame). */
 function sameContent(a: Board, b: Board) {

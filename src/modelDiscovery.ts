@@ -1,4 +1,4 @@
-import type { ProviderId } from './providers';
+import type { ProviderId } from './providers.js';
 
 export const MODEL_REFRESH_INTERVAL = 15 * 60 * 1000;
 export type ModelDiscovery = {

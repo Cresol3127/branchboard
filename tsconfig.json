@@ -17,6 +17,7 @@
     "types": ["node", "vite/client"]
   },
   "include": [
+    "api",
     "src",
     "server",
     "tests",

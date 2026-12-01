@@ -10,6 +10,7 @@ import './motion.css';
 import './launcher.css';
 import './popups.css';
 import './tour.css';
+import './auth.css';
 import './design.css';
 import App from './App';
 import { applyAppearance } from './appearance';
