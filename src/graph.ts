@@ -293,3 +293,25 @@ export function cardPosition(id: string, nodes: BoardNode[], edges: Edge[]): Car
     parents: parentsOf(id).filter((p) => type.get(p) === 'chat').length,
   };
 }
+
+/**
+ * How many cards with content (messages or note text) a question sent from these cards would
+ * see: the cards themselves and everything that feeds them, however far away on the canvas.
+ */
+export function contextCardCount(from: string[], nodes: BoardNode[], edges: Edge[]): number {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const seen = new Set<string>();
+  const queue = [...from];
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (seen.has(id) || !byId.has(id)) continue;
+    seen.add(id);
+    for (const edge of edges) if (edge.target === id) queue.push(edge.source);
+  }
+  let count = 0;
+  for (const id of seen) {
+    const node = byId.get(id)!;
+    if (node.type === 'chat' ? node.data.messages.length > 0 : node.data.note.trim()) count++;
+  }
+  return count;
+}

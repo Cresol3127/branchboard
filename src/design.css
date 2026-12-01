@@ -1143,3 +1143,14 @@ kbd {
     animation: none;
   }
 }
+
+/* ---- Message bar: one quiet context line, hints only when they help -------------------- */
+.composer-context {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
+.composer-status-visible {
+  display: block;
+}

@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- The message bar is quieter: a single context line shows where your message goes, which model
+  answers, and how many cards it will see ("Sees 3 cards"). Explanations appear only when
+  something needs your attention.
 - Cards open with a strip taken from the first BranchBoard: where the card sits ("Root",
   "Depth 2" or "Merge of 3"), what state it is in, and clearly labelled Branch and Merge buttons.
   The thin coloured line on each card's side is now a rail along its top that follows the
