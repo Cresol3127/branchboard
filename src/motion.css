@@ -176,7 +176,6 @@ button:not(:disabled):active {
 .react-flow__edge-path {
   stroke-linejoin: round;
   stroke-linecap: round;
-  stroke-width: 3;
   stroke: var(--edge-color, var(--edge));
   transition:
     stroke var(--motion-effects-fast) var(--ease-effects-fast),

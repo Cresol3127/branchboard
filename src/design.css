@@ -187,18 +187,18 @@ kbd {
 }
 
 /* ---- Cards ------------------------------------------------------------------------ */
-/* The tree is the hero: thicker family-coloured branches, and each conversation card
+/* The tree is the hero: fine, curved, family-coloured branches, and each conversation card
    carries its family colour as a thin left edge so the structure reads at any zoom. The
    edge is decorative only and never covers the 8px resize edge's hit area. */
 .react-flow__edge-path {
-  stroke-width: 3.5;
+  stroke-width: 2;
 }
 .react-flow__edge:hover .react-flow__edge-path,
 .react-flow__edge.related-edge .react-flow__edge-path {
-  stroke-width: 4.25;
+  stroke-width: 2.75;
 }
 .react-flow__edge.selected .react-flow__edge-path {
-  stroke-width: 4.75;
+  stroke-width: 3.25;
 }
 .board-node {
   position: relative;

@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Connections between cards are smooth curves again (like the first BranchBoard) and thinner:
+  they leave the facing sides of two cards as gentle S-curves, with the arrowhead landing on the
+  border.
 - Chat cards are easier to work with. The question is now the card's header and stays in view
   as the answer scrolls (it condenses to two lines, like a collapsing app bar), so you can tell
   what every card is about at a glance. The answer reads like a document: no "You" and

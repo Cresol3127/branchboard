@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { BaseEdge, useInternalNode, type EdgeProps, type InternalNode } from '@xyflow/react';
-import { centerSegment, type Rect } from '../edgeGeometry';
+import { curvedEdge, type Rect } from '../edgeGeometry';
 
 function rectOf(node: InternalNode | undefined): Rect | null {
   const width = node?.measured.width;
@@ -11,9 +11,8 @@ function rectOf(node: InternalNode | undefined): Rect | null {
 }
 
 /**
- * A connection aimed from the centre of one card to the centre of the other. Only the
- * stretch between the two borders is drawn, so the line never crosses card content and
- * the arrowhead lands on the target's border pointing at its centre.
+ * A smooth connection between two cards, drawn only between their facing borders so it
+ * never crosses card content; the arrowhead lands on the target's border.
  */
 export const CenterEdge = memo(function CenterEdge({
   id,
@@ -25,13 +24,12 @@ export const CenterEdge = memo(function CenterEdge({
 }: EdgeProps) {
   const from = rectOf(useInternalNode(source));
   const to = rectOf(useInternalNode(target));
-  const segment = from && to ? centerSegment(from, to) : null;
-  if (!segment) return null;
-  const path = `M ${segment.x1},${segment.y1} L ${segment.x2},${segment.y2}`;
+  const curve = from && to ? curvedEdge(from, to) : null;
+  if (!curve) return null;
   return (
     <BaseEdge
       id={id}
-      path={path}
+      path={curve.path}
       markerEnd={markerEnd}
       style={style}
       interactionWidth={interactionWidth}
