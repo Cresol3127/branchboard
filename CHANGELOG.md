@@ -6,6 +6,14 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Cards open with a strip taken from the first BranchBoard: where the card sits ("Root",
+  "Depth 2" or "Merge of 3"), what state it is in, and clearly labelled Branch and Merge buttons.
+  The thin coloured line on each card's side is now a rail along its top that follows the
+  rounded corners.
+- A new start page, taken from the first BranchBoard: "Ideas should not move in a straight line."
+  New workspaces open on an empty canvas, and a new "Try a sample canvas" button (also in search)
+  makes a canvas of notes and empty cards that shows notes as context, branching, merging three
+  cards into one, and a far-away connection.
 - Disconnecting cards is clearer: hover a connection and press × to remove it. Once the card a
   connection feeds has an answer, the connection is locked (the answer was already built from it),
   and the lock says so.

@@ -188,8 +188,7 @@ kbd {
 
 /* ---- Cards ------------------------------------------------------------------------ */
 /* The tree is the hero: fine, curved, family-coloured branches, and each conversation card
-   carries its family colour as a thin left edge so the structure reads at any zoom. The
-   edge is decorative only and never covers the 8px resize edge's hit area. */
+   carries its family colour as a rail across its top so the structure reads at any zoom. */
 .react-flow__edge-path {
   stroke-width: 2;
 }
@@ -203,17 +202,13 @@ kbd {
 .board-node {
   position: relative;
 }
-.react-flow__node[class*='family-'] > .board-node::before {
-  content: '';
-  position: absolute;
-  top: 16px;
-  bottom: 16px;
-  left: 0;
-  width: 4px;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  background: var(--family-color);
-  pointer-events: none;
-  z-index: 1;
+/* The family colour is a rail across the top of the card. It is the card's own background
+   image, so it follows the rounded corners exactly instead of floating inside the card. */
+.react-flow__node[class*='family-'] > .board-node.chat-node {
+  background-image: linear-gradient(var(--family-color), var(--family-color));
+  background-size: 100% 4px;
+  background-repeat: no-repeat;
+  background-position: top;
 }
 .react-flow__node.family-sage {
   --family-color: var(--branch-sage);
@@ -332,7 +327,7 @@ kbd {
 }
 /* Scrolling into the answer condenses the question, like an M3 collapsing top app bar. */
 .messages[data-scrolled='true'] .card-question {
-  padding-top: 10px;
+  padding-top: 6px;
   padding-bottom: 8px;
 }
 .messages[data-scrolled='true'] .question-text {
@@ -377,7 +372,7 @@ kbd {
 }
 .message.user.card-question {
   margin: 0 -16px 4px;
-  padding: 16px 16px 10px 20px;
+  padding: 4px 16px 10px;
   border-radius: 0;
   background: var(--surface);
 }
@@ -1084,4 +1079,67 @@ kbd {
   width: 32px;
   height: 32px;
   color: var(--muted);
+}
+
+/* ---- Card strip: where the card sits, its state, and the structure actions ------------ */
+.card-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 44px;
+  padding: 8px 8px 0 16px;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.card-depth {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-status .status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--muted);
+}
+.card-status[data-status='asked'] .status-dot {
+  border-color: var(--branch-amber, var(--primary));
+}
+.card-status[data-status='generating'] .status-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+  animation: thinking-pulse 1.2s var(--ease-effects-default) infinite;
+}
+.card-status[data-status='answered'] .status-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.card-status[data-status='error'] .status-dot {
+  background: var(--md-sys-color-error);
+  border-color: var(--md-sys-color-error);
+}
+.card-structure {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.card-merge:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-status[data-status='generating'] .status-dot {
+    animation: none;
+  }
 }

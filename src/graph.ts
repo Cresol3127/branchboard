@@ -262,3 +262,34 @@ export function isEdgeLocked(edge: Pick<Edge, 'target'>, nodes: BoardNode[]) {
     target.data.messages.some((m) => m.role === 'assistant' && m.content.trim()),
   );
 }
+
+export type CardPosition = {
+  /** Question steps above this card: 0 for a root. Notes feed context and do not count. */
+  depth: number;
+  /** Conversation cards that feed this one directly (2 or more means a merge). */
+  parents: number;
+};
+
+/** Where a card sits in its conversation tree, for its "Root" / "Depth N" label. */
+export function cardPosition(id: string, nodes: BoardNode[], edges: Edge[]): CardPosition {
+  const type = new Map(nodes.map((n) => [n.id, n.type]));
+  const parentsOf = (target: string) =>
+    edges.filter((e) => e.target === target && type.has(e.source)).map((e) => e.source);
+  const memo = new Map<string, number>();
+  const depth = (card: string, seen: Set<string>): number => {
+    const known = memo.get(card);
+    if (known !== undefined) return known;
+    if (seen.has(card)) return 0; // Connections are acyclic; guard against bad data anyway.
+    seen.add(card);
+    let best = 0;
+    for (const parent of parentsOf(card))
+      best = Math.max(best, depth(parent, seen) + (type.get(parent) === 'chat' ? 1 : 0));
+    seen.delete(card);
+    memo.set(card, best);
+    return best;
+  };
+  return {
+    depth: depth(id, new Set()),
+    parents: parentsOf(id).filter((p) => type.get(p) === 'chat').length,
+  };
+}

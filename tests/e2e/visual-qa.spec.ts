@@ -125,6 +125,8 @@ test('whole-node menus support keys, omit removed controls, and preserve note co
   // v1.11 added the connect dialog directly after Branch in the menu order.
   await expect(menu.getByRole('menuitem', { name: 'Connect to another card…' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Mark for merge' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Duplicate selection' })).toBeFocused();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Expand creation tools', exact: true }).click();

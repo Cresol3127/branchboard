@@ -185,3 +185,25 @@ describe('layout', () => {
     expect(absolutePosition(nodes[2], nodes)).toEqual({ x: 135, y: 248 });
   });
 });
+
+describe('card position labels', () => {
+  const chat = (id: string) => ({ id, type: 'chat' }) as never;
+  const note = (id: string) => ({ id, type: 'note' }) as never;
+  const edge = (source: string, target: string) => ({ id: `${source}-${target}`, source, target });
+
+  it('counts question steps, ignoring notes that only feed context', async () => {
+    const { cardPosition } = await import('../src/graph');
+    const nodes = [note('n'), chat('a'), chat('b'), chat('c')];
+    const edges = [edge('n', 'a'), edge('a', 'b'), edge('b', 'c')];
+    expect(cardPosition('a', nodes, edges)).toEqual({ depth: 0, parents: 0 });
+    expect(cardPosition('b', nodes, edges)).toEqual({ depth: 1, parents: 1 });
+    expect(cardPosition('c', nodes, edges)).toEqual({ depth: 2, parents: 1 });
+  });
+
+  it('uses the longest path and counts merge parents', async () => {
+    const { cardPosition } = await import('../src/graph');
+    const nodes = [chat('r'), chat('x'), chat('y'), chat('m')];
+    const edges = [edge('r', 'x'), edge('x', 'y'), edge('r', 'm'), edge('y', 'm')];
+    expect(cardPosition('m', nodes, edges)).toEqual({ depth: 3, parents: 2 });
+  });
+});
