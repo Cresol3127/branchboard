@@ -190,3 +190,53 @@ describe('local workspace organization', () => {
     expect(state().storageError).toContain('full or unavailable');
   });
 });
+
+describe('group colour and collapsed state', () => {
+  it('gives each new group the least-used colour and cycles after six', () => {
+    const ids = Array.from({ length: 7 }, (_, i) => state().createFolder(`Group ${i}`));
+    const colors = state().organization.folders.map((f) => f.color);
+    expect(new Set(colors.slice(0, 6)).size).toBe(6);
+    expect(colors[6]).toBe(colors[0]);
+    expect(ids).toHaveLength(7);
+  });
+
+  it('changes colour, collapses and expands, and keeps both through reload validation', () => {
+    const id = state().createFolder('Work');
+    state().setFolderColor(id, 'violet');
+    state().setFolderCollapsed(id, true);
+    state().setFolderColor(id, 'not-a-colour');
+    const folder = () => state().organization.folders.find((f) => f.id === id)!;
+    expect(folder()).toMatchObject({ color: 'violet', collapsed: true });
+    expect(
+      validateOrganization(state().organization, state().boards, store.validateBoard).folders[0],
+    ).toMatchObject({ color: 'violet', collapsed: true });
+    state().setFolderCollapsed(id, false);
+    expect(folder().collapsed).toBeUndefined();
+  });
+
+  it('drops unknown colours, loads groups saved before colours existed and survives import', () => {
+    const [first] = state().boards;
+    const legacy = {
+      folders: [
+        { id: 'old', name: 'Old group' },
+        { id: 'odd', name: 'Odd', color: 'chartreuse', collapsed: 'yes' },
+      ],
+      boardFolders: { [first.id]: 'old' },
+      favoriteBoardIds: [],
+      templates: [],
+    };
+    const parsed = validateOrganization(legacy, state().boards, store.validateBoard);
+    expect(parsed.folders).toEqual([
+      { id: 'old', name: 'Old group' },
+      { id: 'odd', name: 'Odd' },
+    ]);
+    const id = state().createFolder('Kept');
+    state().setFolderColor(id, 'teal');
+    state().setFolderCollapsed(id, true);
+    state().importWorkspace(store.workspaceBackup());
+    const copies = state().organization.folders.filter((f) => f.name === 'Kept');
+    expect(copies).toHaveLength(2);
+    expect(copies[1]).toMatchObject({ color: 'teal', collapsed: true });
+    expect(copies[1].id).not.toBe(copies[0].id);
+  });
+});

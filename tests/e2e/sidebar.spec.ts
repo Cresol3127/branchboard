@@ -65,7 +65,7 @@ test('phones open navigation as a modal drawer that closes on Escape and on choo
   await expect(shell).toHaveAttribute('data-drawer', 'open');
   await expect(page.getByRole('dialog', { name: 'Projects and boards' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
-  await expect(sidebar.getByText('Projects & folders', { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'New group', exact: true })).toBeVisible();
   expect((await canvas.boundingBox())!.width).toBe(canvasWidth);
   await page.keyboard.press('Escape');
   await expect(shell).toHaveAttribute('data-drawer', 'closed');

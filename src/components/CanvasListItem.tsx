@@ -1,14 +1,22 @@
+import { Star } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
+/** Canvas rows can be dragged onto a group header (desktop); touch uses the actions menu. */
+export const CANVAS_DRAG_TYPE = 'application/x-branchboard-canvas';
+
 export function CanvasListItem({
+  id,
   name,
   number,
   active,
+  favorite = false,
   menuOpen,
   onSelect,
   onMenu,
 }: {
+  id: string;
   name: string;
+  favorite?: boolean;
   number: number;
   active: boolean;
   menuOpen: boolean;
@@ -29,7 +37,14 @@ export function CanvasListItem({
     onMenu(x, y);
   };
   return (
-    <div className="board-row">
+    <div
+      className="board-row"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(CANVAS_DRAG_TYPE, id);
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+    >
       <button
         ref={button}
         aria-label={name}
@@ -97,6 +112,9 @@ export function CanvasListItem({
           {number}
         </span>
         <span>{name}</span>
+        {favorite && (
+          <Star className="canvas-star" size={12} aria-label="Favorite" fill="currentColor" />
+        )}
         {active && <span className="active-dot" />}
       </button>
     </div>

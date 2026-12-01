@@ -203,7 +203,7 @@ for (const width of [1440, 390]) {
     await expect(nav.locator('.board-row > button:not(.board-link)')).toHaveCount(0);
     await page.keyboard.press('Shift+F10');
     const menu = page.getByRole('menu', { name: 'Canvas actions: First canvas', exact: true });
-    await expect(menu.getByRole('menuitem')).toHaveText(['Favorite', 'Move to project', 'Delete']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Favorite', 'Move to group', 'Delete']);
     await expect(menu.getByRole('menuitem', { name: 'Favorite', exact: true })).toBeFocused();
     expect(await menu.locator('button > svg').count()).toBe(3);
     for (const action of await menu.getByRole('menuitem').all())
@@ -307,9 +307,9 @@ test('a long collapsed canvas list opens a bounded project menu with keyboard fo
   expect(await nav.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   expect(await nav.evaluate((el) => el.scrollWidth === el.clientWidth)).toBe(true);
   await page.keyboard.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Move to project', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to group', exact: true }).click();
   const menu = page.getByRole('menu', {
-    name: 'Move canvas to project: Extra canvas 23',
+    name: 'Move canvas to group: Extra canvas 23',
     exact: true,
   });
   await expect(menu.getByRole('menuitem', { name: 'Back', exact: true })).toBeFocused();
@@ -319,6 +319,8 @@ test('a long collapsed canvas list opens a bounded project menu with keyboard fo
     expect(rect.y + rect.height).toBeLessThanOrEqual(952);
   }).toPass();
   await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'New group…', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await expect(menu.getByRole('menuitemradio', { name: 'Project 9', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(last).toBeFocused();
@@ -368,7 +370,7 @@ test('inactive canvas menu favorites and nested project moves persist without se
     .toEqual(['second']);
   await second.click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Unfavorite', exact: true })).toBeVisible();
-  await page.getByRole('menuitem', { name: 'Move to project', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to group', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'Work / Sources', exact: true }).click();
   await expect
     .poll(() =>
@@ -384,11 +386,11 @@ test('inactive canvas menu favorites and nested project moves persist without se
   await expect(page.locator('.react-flow__viewport')).toHaveAttribute('style', transform!);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(undoCount);
   await second.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Move to project', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to group', exact: true }).click();
   await expect(
     page.getByRole('menuitemradio', { name: 'Work / Sources', exact: true }),
   ).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('menuitemradio', { name: 'Unfiled', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'No group', exact: true }).click();
   await expect
     .poll(() =>
       page.evaluate(
@@ -398,11 +400,11 @@ test('inactive canvas menu favorites and nested project moves persist without se
       ),
     )
     .toBeUndefined();
-  await page.getByRole('button', { name: 'Favorites', exact: true }).click();
-  await expect(page.locator('.canvas-number')).toHaveText(['2']);
+  await expect(second.getByLabel('Favorite')).toBeVisible();
   await second.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Unfavorite', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Favorites', exact: true })).toBeFocused();
+  await expect(second).toBeFocused();
+  await expect(second.getByLabel('Favorite')).toHaveCount(0);
   await expect(input).toHaveValue('Pinned to First canvas');
   expect(writes).toBe(0);
 });
