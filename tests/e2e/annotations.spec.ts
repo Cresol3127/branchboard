@@ -238,3 +238,24 @@ test('layers rename, hide, lock, reorder and delete with safe confirmation and u
   await page.reload();
   await expect(page.locator('[data-annotation-id]')).toHaveCount(2);
 });
+
+test('Escape cancels the drawing tool first, then closes the drawing toolbar', async ({ page }) => {
+  await setup(page);
+  const toolbar = page.locator('.annotation-panel');
+  await expect(toolbar).toBeVisible();
+  await page.getByRole('button', { name: 'Freehand pen', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toBeVisible();
+  // Escape closes the layers panel first and leaves the toolbar open.
+  await page.getByRole('button', { name: 'Annotation layers', exact: true }).click();
+  const layers = page.getByRole('region', { name: 'Annotation layers', exact: true });
+  await expect(layers).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(layers).toHaveCount(0);
+  await expect(toolbar).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Drawing & annotations', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false');
+});

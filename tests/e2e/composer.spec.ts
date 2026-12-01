@@ -220,7 +220,7 @@ test('one unzoomed composer preserves per-node and per-board drafts and requires
   await expect(destination).toHaveValue('choose');
   await expect(input).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
-  await expect(page.locator('#composer-status')).toContainText('No broadcast');
+  await expect(page.locator('#composer-status')).toContainText('Pick one card to reply to.');
   await destination.selectOption('beta');
   await expect(input).toHaveValue('Beta draft');
   await input.press('Enter');

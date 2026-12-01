@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowLeft, ArrowRight, Unlink } from 'lucide-react';
+import { Unlink } from 'lucide-react';
 import { currentBoard, useStore } from '../store';
 import { canConnect } from '../graph';
 import { nodeLabel } from '../nodeLabel';
@@ -71,14 +71,13 @@ export function ConnectModal({
     >
       <div className="connect-modal-body">
         <p className="connect-modal-description">
-          Connecting cards allows context (messages and notes) to flow from parent to child,
-          enabling branching or shared memory.
+          Context flows from a parent card into its children.
         </p>
 
         {/* Existing Connections */}
         {(outboundEdges.length > 0 || inboundEdges.length > 0) && (
           <div className="connect-modal-section">
-            <h4 className="connect-modal-section-title">Current Connections</h4>
+            <h4 className="connect-modal-section-title">Connected now</h4>
             <ul className="connect-modal-list">
               {outboundEdges.map((e) => {
                 const target = board.nodes.find((n) => n.id === e.target);
@@ -86,7 +85,7 @@ export function ConnectModal({
                 return (
                   <li key={e.id} className="connect-modal-item">
                     <div className="connect-modal-item-info">
-                      <span className="connect-direction-badge">Sends context to</span>
+                      <span className="connect-direction-badge">Sends to</span>
                       <strong className="connect-modal-item-title">{nodeLabel(target)}</strong>
                     </div>
                     <IconButton
@@ -104,7 +103,7 @@ export function ConnectModal({
                 return (
                   <li key={e.id} className="connect-modal-item">
                     <div className="connect-modal-item-info">
-                      <span className="connect-direction-badge">Receives context from</span>
+                      <span className="connect-direction-badge">Receives from</span>
                       <strong className="connect-modal-item-title">{nodeLabel(src)}</strong>
                     </div>
                     <IconButton
@@ -122,11 +121,9 @@ export function ConnectModal({
 
         {/* Send context to other cards */}
         <div className="connect-modal-section">
-          <h4 className="connect-modal-section-title">Send context to (as parent)</h4>
+          <h4 className="connect-modal-section-title">Send context to</h4>
           {sendTargets.length === 0 ? (
-            <p className="connect-modal-empty">
-              No eligible target cards available without creating a cycle.
-            </p>
+            <p className="connect-modal-empty">No cards can receive from this one.</p>
           ) : (
             <ul className="connect-modal-list">
               {sendTargets.map((target) => (
@@ -142,7 +139,7 @@ export function ConnectModal({
                     className="connect-modal-btn"
                     onClick={() => handleConnect(sourceNode.id, target.id)}
                   >
-                    Connect <ArrowRight size={14} aria-hidden />
+                    Connect
                   </button>
                 </li>
               ))}
@@ -152,11 +149,9 @@ export function ConnectModal({
 
         {/* Receive context from other cards */}
         <div className="connect-modal-section">
-          <h4 className="connect-modal-section-title">Receive context from (as child)</h4>
+          <h4 className="connect-modal-section-title">Receive context from</h4>
           {receiveSources.length === 0 ? (
-            <p className="connect-modal-empty">
-              No eligible source cards available without creating a cycle.
-            </p>
+            <p className="connect-modal-empty">No cards can send to this one.</p>
           ) : (
             <ul className="connect-modal-list">
               {receiveSources.map((src) => (
@@ -172,7 +167,7 @@ export function ConnectModal({
                     className="connect-modal-btn"
                     onClick={() => handleConnect(src.id, sourceNode.id)}
                   >
-                    <ArrowLeft size={14} aria-hidden /> Connect
+                    Connect
                   </button>
                 </li>
               ))}

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Bold, Code, Eye, FileCode2, Heading2, Italic, List, ListChecks, Type } from 'lucide-react';
 import remarkGfm from 'remark-gfm';
 import { useStore } from '../store';
 const RichNote = lazy(() => import('./RichNote').then((module) => ({ default: module.RichNote })));
@@ -58,73 +59,59 @@ export function NoteContent({
     <>
       {expanded && (
         <div className="note-toolbar nodrag nowheel" role="group" aria-label="Note formatting">
-          <button
-            aria-pressed={editing && !rich}
-            onClick={() => {
-              setEditing(true);
-              setRich(false);
-            }}
-          >
-            Edit
-          </button>
-          <button
-            aria-pressed={editing && rich}
-            onClick={() => {
-              setEditing(true);
-              setRich(true);
-            }}
-          >
-            Rich text
-          </button>
-          <button aria-pressed={!editing} onClick={() => setEditing(false)}>
-            Preview
-          </button>
-          {write && (
-            <>
+          <div className="note-modes" role="group" aria-label="Note mode">
+            <button
+              aria-label="Edit"
+              title="Edit Markdown"
+              aria-pressed={editing && !rich}
+              onClick={() => {
+                setEditing(true);
+                setRich(false);
+              }}
+            >
+              <FileCode2 size={16} aria-hidden />
+            </button>
+            <button
+              aria-label="Rich text"
+              title="Rich text"
+              aria-pressed={editing && rich}
+              onClick={() => {
+                setEditing(true);
+                setRich(true);
+              }}
+            >
+              <Type size={16} aria-hidden />
+            </button>
+            <button
+              aria-label="Preview"
+              title="Preview"
+              aria-pressed={!editing}
+              onClick={() => setEditing(false)}
+            >
+              <Eye size={16} aria-hidden />
+            </button>
+          </div>
+          {write &&
+            (
+              [
+                ['Bold', Bold, () => format('**', '**')],
+                ['Italic', Italic, () => format('*', '*')],
+                ['Heading', Heading2, () => line('## ')],
+                ['Bulleted list', List, () => line('- ')],
+                ['Add checklist item', ListChecks, () => line('- [ ] ')],
+                ['Inline code', Code, () => format('`', '`')],
+              ] as const
+            ).map(([label, Icon, run]) => (
               <button
-                aria-label="Bold"
+                key={label}
+                aria-label={label}
+                title={label}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => format('**', '**')}
+                onClick={run}
               >
-                B
+                <Icon size={16} aria-hidden />
               </button>
-              <button
-                aria-label="Italic"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => format('*', '*')}
-              >
-                I
-              </button>
-              <button
-                aria-label="Heading"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => line('## ')}
-              >
-                H
-              </button>
-              <button
-                aria-label="Bulleted list"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => line('- ')}
-              >
-                List
-              </button>
-              <button
-                aria-label="Add checklist item"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => line('- [ ] ')}
-              >
-                Task
-              </button>
-              <button
-                aria-label="Inline code"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => format('`', '`')}
-              >
-                Code
-              </button>
-            </>
-          )}
+            ))}
         </div>
       )}
       <div className="note-body sizing-region nowheel">

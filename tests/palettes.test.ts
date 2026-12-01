@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtinPalettes, paletteTokens, paletteWarnings } from '../src/palettes';
-import { colorTokens } from '../src/theme';
+import { lstarFromArgb, argbFromHex } from '@material/material-color-utilities';
+import { sageTokens } from '../src/theme';
 
 describe('complete built-in palettes', () => {
   for (const palette of builtinPalettes)
@@ -13,9 +14,46 @@ describe('complete built-in palettes', () => {
         expect(tokens['--palette-focus']).toBe(palette[mode].focus);
       });
     }
-  it('keeps original installations visually unchanged until a palette is chosen', () => {
+  it('uses the sage reference tones until a palette is chosen', () => {
     for (const dark of [false, true])
-      expect(paletteTokens(undefined, dark)).toEqual(colorTokens('#8DB89A', dark));
+      expect(paletteTokens(undefined, dark)).toEqual(sageTokens(dark));
+    expect(paletteTokens(undefined, true)['--md-sys-color-surface-container-low']).toBe('#171a17');
+    expect(paletteTokens(undefined, false)['--md-sys-color-primary']).toBe('#3d684b');
+  });
+  const lightness = (hex: string) => lstarFromArgb(argbFromHex(hex));
+  const steps = [
+    'surface',
+    'surface-container-low',
+    'surface-container',
+    'surface-container-high',
+    'surface-container-highest',
+  ];
+  it('orders dark elevation page < canvas < cards < floating bars < popups', () => {
+    for (const palette of [undefined, ...builtinPalettes]) {
+      const tokens = paletteTokens(palette, true);
+      const tones = steps.map((role) => lightness(tokens[`--md-sys-color-${role}`]));
+      for (let i = 1; i < tones.length; i++) expect(tones[i]).toBeGreaterThan(tones[i - 1]);
+    }
+  });
+  it('keeps light cards brightest with the canvas below the page', () => {
+    for (const palette of [undefined, ...builtinPalettes]) {
+      const t = paletteTokens(palette, false);
+      const l = (role: string) => lightness(t[`--md-sys-color-${role}`]);
+      expect(l('surface-container')).toBeGreaterThanOrEqual(l('surface'));
+      expect(l('surface-container-low')).toBeLessThan(l('surface'));
+      expect(l('surface-container-highest')).toBeLessThan(l('surface-container-high'));
+    }
+  });
+  it('leaves saved custom palettes on their original surface mapping until layering is chosen', () => {
+    const legacy = { ...structuredClone(builtinPalettes[0]), id: 'mine', name: 'Mine' };
+    delete legacy.layered;
+    const tokens = paletteTokens(legacy, true);
+    expect(tokens['--md-sys-color-surface-container-lowest']).toBe(legacy.dark.surface);
+    expect(tokens['--md-sys-color-surface-container']).toBe(legacy.dark.raised);
+    expect(tokens['--md-sys-color-surface-container-high']).toBe(legacy.dark.hover);
+    const layered = paletteTokens({ ...legacy, layered: true }, true);
+    expect(layered['--md-sys-color-surface']).toBe(legacy.dark.background);
+    expect(layered['--md-sys-color-surface-container']).not.toBe(legacy.dark.raised);
   });
 });
 
@@ -65,6 +103,15 @@ describe('personal palette persistence', () => {
     expect(memory.size).toBe(0);
     useAppearance.getState().setPreview(null);
     expect(selectedPalette(useAppearance.getState())).toBeUndefined();
+  });
+  it('keeps the layered choice only when it is exactly true', async () => {
+    const { validateAppearance } = await import('../src/appearance');
+    const p = personal();
+    const read = (layered: unknown) =>
+      validateAppearance({ version: 1, active: p.id, custom: [{ ...p, layered }] }).custom[0];
+    expect(read(true).layered).toBe(true);
+    expect(read('yes')).not.toHaveProperty('layered');
+    expect(read(undefined)).not.toHaveProperty('layered');
   });
   it('protects builtins and rejects invalid roles, IDs, names, versions and CSS', async () => {
     const { validateAppearance } = await import('../src/appearance');

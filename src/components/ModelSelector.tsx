@@ -44,7 +44,7 @@ export function ModelSelector({
     )
       options.push({ provider, model, section });
   };
-  preferences.recent.forEach((c) => include(c.provider, c.model, 'Recent · saved choices'));
+  preferences.recent.forEach((c) => include(c.provider, c.model, 'Recent'));
   available.forEach((p) =>
     catalogModelChoices(p, catalog, discovery[p.id]).forEach((m) =>
       include(p.id, m, p.id === 'ollama' ? 'Installed locally' : 'Latest generation'),
@@ -56,7 +56,7 @@ export function ModelSelector({
       ...added.models.filter((c) => c.provider === p.id).map((c) => c.model),
     ].forEach((m) => include(p.id, m, 'Added by ID')),
   );
-  include(value.provider, value.model, 'Current · saved selection');
+  include(value.provider, value.model, 'Current');
   const choose = (provider: ProviderId, model: string, saveAdded = false) => {
     const state = useStore.getState();
     if (

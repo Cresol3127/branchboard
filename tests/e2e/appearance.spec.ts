@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { command, emptyCanvasPoint } from './helpers';
+import { command, emptyCanvasPoint, openNavigation } from './helpers';
 
 test('conventional workspace stays visible and follows light, dark and system themes', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(241, 244, 249)');
+  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(241, 245, 238)');
   await expect(page.locator('.react-flow__background')).toHaveCount(0);
-  // Cards use the M3 large-increased shape token.
+  // Cards use the card shape token (20px).
   await expect(page.locator('.board-node').first()).toHaveCSS('border-radius', '20px');
   await expect(page.getByRole('complementary', { name: 'Projects and boards' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Boards' })).toBeVisible();
@@ -31,9 +31,9 @@ test('conventional workspace stays visible and follows light, dark and system th
     page.getByRole('navigation', { name: 'Boards' }).locator('.board-link').nth(1),
   ).toHaveAttribute('aria-current', 'page');
   await command(page, 'Theme: light');
-  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(241, 244, 249)');
+  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(241, 245, 238)');
   await command(page, 'Theme: dark');
-  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(27, 27, 30)');
+  await expect(page.locator('.canvas-area')).toHaveCSS('background-color', 'rgb(23, 26, 23)');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await command(page, 'Theme: system');
@@ -56,7 +56,7 @@ test('palette keyboard navigation, grid shortcut, expansion and context menus', 
   await expect(page.locator('.react-flow__node')).toHaveCount(4);
   const note = page.locator('.react-flow__node-note.selected');
   await note.getByRole('textbox', { name: 'Note content' }).fill('A saved thought');
-  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 80 } });
+  await page.locator('.react-flow__pane').click({ position: await emptyCanvasPoint(page) });
   await expect(page.getByRole('textbox', { name: 'Note content' })).toBeHidden();
   await page.keyboard.press('g');
   await expect(page.locator('.react-flow__background')).toBeVisible();
@@ -81,6 +81,7 @@ test('reduced motion, add button and integrated settings focus return', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
   await expect(page.locator('.react-flow__node')).toHaveCount(4);
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.locator('.modal')).toHaveCSS('animation-name', 'none');
@@ -96,14 +97,8 @@ for (const width of [1440, 390]) {
     const frame = page.locator('.workspace');
     await expect(frame).toHaveCSS('border-radius', '0px');
     await expect(frame).toHaveCSS('overflow', 'hidden');
-    await expect(page.locator('.canvas-area')).toHaveCSS(
-      'border-top-left-radius',
-      width === 390 ? '20px' : '24px',
-    );
-    await expect(page.locator('.canvas-area')).toHaveCSS(
-      'border-top-right-radius',
-      width === 390 ? '20px' : '24px',
-    );
+    await expect(page.locator('.canvas-area')).toHaveCSS('border-top-left-radius', '20px');
+    await expect(page.locator('.canvas-area')).toHaveCSS('border-top-right-radius', '20px');
     await expect(page.locator('.canvas-area')).toHaveCSS('overflow', 'hidden');
     for (const theme of ['light', 'dark']) {
       await command(page, `Theme: ${theme}`);
@@ -130,21 +125,18 @@ for (const width of [1440, 390]) {
       expect(corners.rightCutout).toBe(true);
       expect(corners.insideCanvas).toBe(true);
     }
-    // Both floating toolbars use the M3 full shape token.
+    // Single-row floating bars use the full shape token.
     await expect(page.locator('.board-tools')).toHaveCSS('border-radius', '9999px');
     await expect(page.locator('.view-controls')).toHaveCSS('border-radius', '9999px');
     await page.getByRole('button', { name: 'Expand creation tools', exact: true }).click();
     await page.getByRole('button', { name: 'Toggle minimap', exact: true }).click();
-    await expect(page.locator('.react-flow__minimap')).toHaveCSS('border-radius', '16px');
+    await expect(page.locator('.react-flow__minimap')).toHaveCSS('border-radius', '20px');
     await expect(page.locator('.react-flow__minimap')).toHaveCSS('overflow', 'hidden');
     await page.getByRole('button', { name: 'Toggle minimap', exact: true }).click();
     await command(page, 'New canvas');
     await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
-    // The composer uses the M3 extra-large-increased shape on wide screens.
-    await expect(page.locator('.message-bar')).toHaveCSS(
-      'border-radius',
-      width === 390 ? '24px' : '32px',
-    );
+    // The two-row composer uses the card shape at every width.
+    await expect(page.locator('.message-bar')).toHaveCSS('border-radius', '20px');
     // Automatic connections keep their anchors measurable but hidden and noninteractive.
     const card = page.locator('.board-node');
     await expect(card).toHaveCSS('overflow', 'visible');

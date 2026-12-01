@@ -76,7 +76,7 @@ export function CanvasActionsMenu({
           }
           [
             ...document.querySelectorAll<HTMLElement>(
-              '.workspace-sidebar nav .board-link, .library-sidebar-actions button, button[aria-label="Search"]',
+              '.workspace-sidebar nav .board-link, .filter-chips button[aria-label="Favorites"], button[aria-label="Search"]',
             ),
           ]
             .find((element) => element.offsetWidth > 0 && !element.closest('[inert]'))

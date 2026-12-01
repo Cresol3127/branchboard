@@ -31,9 +31,17 @@ async function outerBox(page: Page, name: string) {
   });
 }
 
+async function windowAction(page: Page, name: string, action: string) {
+  await region(page, name).getByRole('button', { name: 'Window options', exact: true }).click();
+  await page
+    .getByRole('menu', { name: 'Window options', exact: true })
+    .getByRole('menuitem', { name: action, exact: true })
+    .click();
+}
+
 async function snap(page: Page, name: string, target: 'left' | 'right' | 'top' | 'bottom') {
-  await region(page, name).getByRole('button', { name: 'Snap layout', exact: true }).click();
-  const menu = page.getByRole('menu', { name: 'Snap window', exact: true });
+  await region(page, name).getByRole('button', { name: 'Window options', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Window options', exact: true });
   await expect(menu).toBeVisible();
   await menu
     .getByRole('menuitem', {
@@ -95,7 +103,7 @@ test('docked and snapped windows move the canvas to the opposite half', async ({
   expect(left.x).toBeCloseTo(sidebarWidth, 0);
   expect(afterLeft.x).toBeGreaterThanOrEqual(left.x + left.width - 2);
 
-  await region(page, 'Models').getByRole('button', { name: 'Maximize window' }).click();
+  await windowAction(page, 'Models', 'Maximize window');
   await expect.poll(() => mode(page, 'Models')).toBe('maximized');
   const maximized = await outerBox(page, 'Models');
   expect(maximized).toMatchObject({
@@ -104,13 +112,13 @@ test('docked and snapped windows move the canvas to the opposite half', async ({
     width: 1440 - sidebarWidth,
     height: 896,
   });
-  await region(page, 'Models').getByRole('button', { name: 'Restore window' }).click();
+  await windowAction(page, 'Models', 'Restore window');
   await expect.poll(() => mode(page, 'Models')).toBe('snap-left');
 
-  await region(page, 'Models').getByRole('button', { name: 'Dock panel' }).click();
+  await windowAction(page, 'Models', 'Dock panel');
   await expect.poll(() => mode(page, 'Models')).toBe('docked');
   expect((await canvasBox(page)).x).toBeCloseTo(sidebarWidth + 360, 0);
-  await region(page, 'Models').getByRole('button', { name: 'Pop out panel' }).click();
+  await windowAction(page, 'Models', 'Pop out panel');
   await expect.poll(() => mode(page, 'Models')).toBe('floating');
   await expect.poll(async () => (await canvasBox(page)).x).toBeLessThanOrEqual(sidebarWidth + 2);
 });
@@ -119,7 +127,7 @@ test('windows resize, raise, dock, persist layout and reset', async ({ page }) =
   await page.goto('/');
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await expect.poll(() => mode(page, 'Models')).toBe('docked');
-  await region(page, 'Models').getByRole('button', { name: 'Pop out panel' }).click();
+  await windowAction(page, 'Models', 'Pop out panel');
   await expect.poll(() => mode(page, 'Models')).toBe('floating');
 
   const beforeResize = await outerBox(page, 'Models');
@@ -180,11 +188,11 @@ test('windows resize, raise, dock, persist layout and reset', async ({ page }) =
   expect(settingsZ).toBeGreaterThan(modelsZ);
 
   // Docking one panel floats the previous occupant instead of unmounting it.
-  await region(page, 'Models').getByRole('button', { name: 'Dock panel', exact: true }).click();
+  await windowAction(page, 'Models', 'Dock panel');
   await expect.poll(() => mode(page, 'Models')).toBe('docked');
   await expect.poll(() => mode(page, 'Settings')).toBe('floating');
   expect((await canvasBox(page)).x).toBeCloseTo(256 + 360, 0);
-  await region(page, 'Settings').getByRole('button', { name: 'Dock panel', exact: true }).click();
+  await windowAction(page, 'Settings', 'Dock panel');
   await expect.poll(() => mode(page, 'Settings')).toBe('docked');
   await expect.poll(() => mode(page, 'Models')).toBe('floating');
   expect((await canvasBox(page)).x).toBeCloseTo(256 + 360, 0);
@@ -214,7 +222,7 @@ test('dragging to an edge and keyboard controls snap without losing the window',
   await page.goto('/');
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await expect.poll(() => mode(page, 'Models')).toBe('docked');
-  await region(page, 'Models').getByRole('button', { name: 'Pop out panel' }).click();
+  await windowAction(page, 'Models', 'Pop out panel');
   await expect.poll(() => mode(page, 'Models')).toBe('floating');
 
   const move = await box(

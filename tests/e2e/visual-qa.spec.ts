@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { command, emptyCanvasPoint } from './helpers';
+import { command, emptyCanvasPoint, openNavigation } from './helpers';
 
 for (const viewport of [
   { width: 1440, height: 960 },
@@ -179,6 +179,7 @@ test('mobile settings exposes Save and closes even if focus leaves a busy form',
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   const dialog = page.getByRole('region', { name: 'Models', exact: true });
   const save = dialog.getByRole('button', { name: 'Save settings', exact: true });

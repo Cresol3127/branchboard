@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchWorkspace } from '../src/search';
+import { searchWorkspace, plainSnippet } from '../src/search';
 import type { Board } from '../src/types';
 
 const boards: Board[] = ['one', 'two'].map((id) => ({
@@ -73,5 +73,17 @@ describe('saved workspace search', () => {
       hasMore: true,
     });
     expect(searchWorkspace(boards, 'orchids', 4).hasMore).toBe(false);
+  });
+});
+
+describe('plain snippets', () => {
+  it('drops Markdown syntax so results read as text', () => {
+    expect(
+      plainSnippet('## Why branching helps\n\nBranching keeps **alternatives** side by side'),
+    ).toBe('Why branching helps Branching keeps alternatives side by side');
+    expect(plainSnippet('- [x] Ship `code` and [docs](https://x.test)\n> quoted *note*')).toBe(
+      'Ship code and docs quoted note',
+    );
+    expect(plainSnippet('snake_case and 2 * 3 stay')).toBe('snake_case and 2 * 3 stay');
   });
 });

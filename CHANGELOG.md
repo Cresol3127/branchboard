@@ -6,6 +6,37 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- "Living branches" design pass. Surfaces are tinted with the sage seed instead of neutral
+  grey-blue, and elevation always reads page < canvas < cards < floating bars < popups. Every
+  built-in palette derives the same five steps from its own colours; custom palettes saved
+  earlier keep their original surface mapping until "Layered surfaces" is turned on in the
+  palette editor, so no saved choice is recoloured silently.
+- One shape scale (8 chips, 12 fields and menu rows, 20 cards and popups, full for buttons and
+  bars) and one type scale (12 / 14 / 16 / 22 / 32). Selects are filled, rounded fields,
+  focus shows one ring, and key hints use the UI font instead of monospace.
+- The tree is the hero: thicker branch lines, and each conversation card shows its family
+  colour as a thin left edge. Card footers lose their divider and paired chevrons: the model
+  is one small chip beside a single collapse toggle. You and Assistant share one label style,
+  and message actions are 32px targets.
+- Notes are tinted with their saved colour, and note formatting is one row of icon buttons.
+- The token island has one name, "Token usage". Floating bars share one tone and shape.
+- Sidebar: Projects & folders is a normal row, with All / Unfiled / Favorites filter chips
+  (the folder select appears once folders exist). On phones the 64px rail is replaced by a
+  modal navigation drawer, so the canvas title has room.
+- Panels share one 64px header aligned with the app bar; window controls are a close button
+  and one "Window options" menu (maximize, dock / pop out, snap). Panel copy is shorter, and
+  Models shows Save before Test.
+- Every menu has icons. In the model picker the keyboard-active row is a light tint and the
+  current model is marked with a check, so they no longer look the same.
+- Dialogs: destructive actions are filled error buttons with no band behind them; the
+  Connect dialog uses plain rows and sentence-case labels, and long titles truncate.
+- Storage problems show as an error banner above the canvas instead of over the composer.
+- Launcher results show plain text instead of Markdown syntax.
+- Fixes: the Export panel's Format label no longer overlaps its select; the connection
+  popup shows card names and sits above the composer instead of over cards; Escape closes the
+  drawing toolbar once nothing is in progress; the palette preview banner follows the palette;
+  the composer asks "Pick one card to reply to." when
+  several are selected.
 - Redesign in Material 3 Expressive with a Gemini-like feel: Google Sans Flex (bundled),
   M3 shape, elevation, state and type tokens, a pill composer with the text field first and a
   strong send button, prompt bubbles and an assistant marker in cards, M3 floating toolbars,

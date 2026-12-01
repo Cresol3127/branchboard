@@ -6,6 +6,12 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  ChevronsDownUp,
+  Copy,
+  GitMerge,
+  Link2,
+  MoveVertical,
+  Ungroup,
   MessageCircle,
   StickyNote,
   Folder,
@@ -300,21 +306,21 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                                 });
                             }}
                           >
-                            <GitBranch size={12} />
+                            <GitBranch size={16} />
                           </IconButton>
                           <IconButton
                             label="Edit message"
                             disabled={historyBusy}
                             onClick={() => editHistory(m.id, 'edit')}
                           >
-                            <Pencil size={12} />
+                            <Pencil size={16} />
                           </IconButton>
                           <IconButton
                             label="Delete message"
                             disabled={historyBusy}
                             onClick={() => editHistory(m.id, 'delete')}
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={16} />
                           </IconButton>
                         </div>
                       </div>
@@ -357,8 +363,9 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       {type !== 'group' && !data.collapsed && (
         <div className="node-bottom-actions">
           {type === 'chat' && <ModelSelector id={id} data={data} streaming={streaming} />}
+          <span className="node-bottom-spacer" />
           <IconButton label="Collapse node" onClick={() => update({ collapsed: true }, true)}>
-            <ChevronUp size={14} />
+            <ChevronsDownUp size={16} />
           </IconButton>
           <IconButton
             label="Node actions"
@@ -377,7 +384,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
           <Menu x={menu.x} y={menu.y} label="Node actions" onClose={() => setMenu(null)}>
             {type !== 'group' && (
               <button role="menuitem" onClick={() => revealNew(state.branch(id))}>
-                Branch conversation
+                <GitBranch size={18} /> Branch conversation
               </button>
             )}
             {type !== 'group' && (
@@ -388,7 +395,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                   setConnectOpen(true);
                 }}
               >
-                Connect to another card…
+                <Link2 size={18} /> Connect to another card…
               </button>
             )}
             {canConnectFirstToSecond && (
@@ -399,7 +406,8 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                   setMenu(null);
                 }}
               >
-                Connect: “{nodeLabel(selectedNodes[0])}” → “{nodeLabel(selectedNodes[1])}”
+                <Link2 size={18} /> Connect: “{nodeLabel(selectedNodes[0])}” → “
+                {nodeLabel(selectedNodes[1])}”
               </button>
             )}
             {canConnectSecondToFirst && (
@@ -410,16 +418,17 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                   setMenu(null);
                 }}
               >
-                Connect: “{nodeLabel(selectedNodes[1])}” → “{nodeLabel(selectedNodes[0])}”
+                <Link2 size={18} /> Connect: “{nodeLabel(selectedNodes[1])}” → “
+                {nodeLabel(selectedNodes[0])}”
               </button>
             )}
             {mergeable && (
               <button role="menuitem" onClick={mergeSelectedParents}>
-                Merge selected parents
+                <GitMerge size={18} /> Merge selected parents
               </button>
             )}
             <button role="menuitem" onClick={state.duplicate}>
-              Duplicate selection
+              <Copy size={18} /> Duplicate selection
             </button>
             {type !== 'group' && (
               <button
@@ -427,12 +436,12 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                 aria-checked={Boolean(data.autoSize)}
                 onClick={() => update({ autoSize: !data.autoSize }, true)}
               >
-                Automatic content sizing
+                <MoveVertical size={18} /> Automatic content sizing
               </button>
             )}
             {type === 'group' && (
               <button role="menuitem" onClick={() => state.ungroup(id)}>
-                Ungroup
+                <Ungroup size={18} /> Ungroup
               </button>
             )}
             {type === 'note' && (
@@ -475,7 +484,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                 }
               }}
             >
-              Delete selection
+              <Trash2 size={18} /> Delete selection
             </button>
           </Menu>
         )}

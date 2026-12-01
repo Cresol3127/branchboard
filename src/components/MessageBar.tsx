@@ -145,13 +145,13 @@ export function MessageBar({
                 {target.nodes.map((n) => nodeLabel(n)).join(' + ')}
               </option>
             )}
-            <option value="">New conversation · no inherited context</option>
+            <option value="">New conversation</option>
             {board.nodes
               .filter((n) => n.type === 'chat')
               .map((n) => (
                 <option key={n.id} value={n.id}>
                   {nodeLabel(n)}
-                  {state.streaming[n.id] ? ' · generating' : ''}
+                  {state.streaming[n.id] ? ' (generating)' : ''}
                 </option>
               ))}
           </select>
@@ -235,7 +235,7 @@ export function MessageBar({
           aria-live="polite"
         >
           {ambiguous
-            ? 'Multiple nodes selected — choose one destination. No broadcast.'
+            ? 'Pick one card to reply to.'
             : overBudget
               ? 'An old input limit blocks this message. Your draft is kept.'
               : streaming
@@ -247,10 +247,10 @@ export function MessageBar({
                     : merging
                       ? 'Creates one card that inherits both, then asks there'
                       : !node
-                        ? 'Creates a separate chat · no inherited context'
+                        ? 'Starts a new chat with no earlier context'
                         : branching
                           ? 'Sends to a new card that inherits this conversation'
-                          : 'Enter to send · Shift+Enter for a new line'}
+                          : 'Enter to send, Shift+Enter for a new line'}
         </span>
         {node && overBudget && (
           <button

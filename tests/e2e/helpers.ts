@@ -33,3 +33,20 @@ export async function clickEdge(page: Page, edge: Locator) {
   });
   await page.mouse.click(point.x, point.y);
 }
+
+/** Phones keep the sidebar in a modal drawer; open it before using sidebar destinations. */
+export async function openNavigation(page: Page) {
+  // The header button, or the one in a full-screen panel sheet when the header is inert.
+  const toggle = page.locator('button[aria-label="Open navigation"]:not([inert] *)').last();
+  if (!(await toggle.isVisible())) return;
+  await toggle.click();
+  await expect(page.locator('.sidebar-shell')).toHaveAttribute('data-drawer', 'open');
+  // Wait for the slide-in to settle so measured positions are final.
+  await expect.poll(async () => (await page.locator('.sidebar-shell').boundingBox())?.x).toBe(0);
+}
+
+export async function closeNavigation(page: Page) {
+  const scrim = page.locator('.drawer-scrim');
+  if (await scrim.isVisible()) await scrim.click({ position: { x: 380, y: 400 } });
+  await expect(scrim).toHaveCount(0);
+}

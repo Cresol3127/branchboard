@@ -397,24 +397,16 @@ function ComparisonIsland({
         )}
         <div className="token-island-header-info">
           <div className="token-island-titles">
-            <h2>
-              {tree?.isLinearSequence
-                ? 'Linear Chat Token Growth'
-                : tree
-                  ? 'Token & Branch Analysis'
-                  : selectionAnalysis?.type === 'chain'
-                    ? 'Linear Chat Token Growth'
-                    : 'Token Comparison'}
-            </h2>
+            <h2>Token usage</h2>
             {!collapsed && (
               <p>
                 {tree?.isLinearSequence
-                  ? `Linear chain · ${tree.linearTurns?.length} turns from “${tree.headLabel}”`
+                  ? `${tree.linearTurns?.length} turns in a line from “${tree.headLabel}”`
                   : tree
-                    ? `Head: “${tree.headLabel}” · ${tree.branches.length} ${tree.branches.length === 1 ? 'branch' : 'branches'} · ${tree.totalDescendants} replies`
+                    ? `${tree.branches.length} ${tree.branches.length === 1 ? 'branch' : 'branches'} and ${tree.totalDescendants} replies under “${tree.headLabel}”`
                     : selectionAnalysis?.type === 'chain'
-                      ? `Linear chain · ${selectionAnalysis.items.length} turns in direct sequence`
-                      : `Latest reply · ${allRows.length} conversations`}
+                      ? `${selectionAnalysis.items.length} turns in a line`
+                      : `Latest replies of ${allRows.length} conversations`}
               </p>
             )}
           </div>
@@ -1055,8 +1047,7 @@ function ComparisonIsland({
         <footer>
           <div className="token-island-footer-content">
             <span>
-              Click any connected node for conversation token analysis · Shift-click to compare
-              specific chats
+              Click a connected card to see its tokens. Shift-click to compare. specific chats
             </span>
             <button
               type="button"
@@ -1065,7 +1056,7 @@ function ComparisonIsland({
                 background: 'none',
                 border: 'none',
                 color: 'var(--muted)',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
                 textDecoration: 'underline',
                 padding: '2px 4px',

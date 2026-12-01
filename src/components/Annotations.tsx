@@ -96,16 +96,25 @@ export function Annotations({ open, onClose }: { open: boolean; onClose: () => v
         (e.target as Element).closest('input, select, textarea, [contenteditable="true"]')
       )
         return;
+      // Escape belongs to the topmost surface: an open panel (such as the layers panel)
+      // or launcher closes first, and the toolbar only on a later press.
+      const panelOwnsKey =
+        layersOpen ||
+        e.defaultPrevented ||
+        Boolean((e.target as Element).closest('.workspace-panel-content, .modal'));
       if (e.key === 'Escape') {
-        gesture.current = null;
-        setDraft(null);
-        setTool('select');
-        setSelected('');
+        // First Escape cancels the current gesture, tool or selection; the next closes.
+        if (gesture.current || draft || tool !== 'select' || selected) {
+          gesture.current = null;
+          setDraft(null);
+          setTool('select');
+          setSelected('');
+        } else if (!panelOwnsKey) onClose();
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [open]);
+  }, [open, draft, tool, selected, onClose, layersOpen]);
   const point = (e: PointerEvent): Point =>
     flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }, { snapToGrid: false });
   const start = (e: PointerEvent, existing?: Annotation) => {
@@ -438,7 +447,7 @@ export function Annotations({ open, onClose }: { open: boolean; onClose: () => v
                   ? 'Choose a visible, unlocked layer to draw.'
                   : tool === 'select'
                     ? 'Select a mark to move, recolor or delete. Arrow keys move 10 px.'
-                    : 'Drag to draw · Escape cancels · Select to move marks.'}
+                    : 'Drag to draw. Escape cancels; press it again to close.'}
           </p>
           {error && <p role="alert">{error}</p>}
         </Panel>

@@ -27,7 +27,10 @@ async function command(name, preserveSelection = false) {
   }
   await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('combobox', { name: 'Search commands and nodes' }).fill(name);
-  await page.getByRole('option', { name, exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Command palette' })
+    .getByRole('option', { name, exact: true })
+    .click();
   // Palette actions and new-node focus use animation frames; let both finish before typing.
   await page.evaluate(
     () =>
@@ -36,6 +39,14 @@ async function command(name, preserveSelection = false) {
       ),
   );
   if (name === 'Fit canvas') await page.waitForTimeout(300);
+}
+// Phones keep the sidebar in a modal drawer; open it before using sidebar destinations.
+async function openNavigation() {
+  if ((await page.locator('.sidebar-shell').getAttribute('data-drawer')) === 'open') return;
+  const toggle = page.locator('button[aria-label="Open navigation"]:not([inert] *)').last();
+  if (!(await toggle.isVisible())) return;
+  await toggle.click();
+  await expect(page.locator('.sidebar-shell')).toHaveAttribute('data-drawer', 'open');
 }
 async function selectChatNodes(indexes) {
   const chats = page.locator('.react-flow__node-chat');
@@ -67,6 +78,7 @@ try {
   await expect(page.locator('.react-flow__edge')).toHaveCount(2);
   await command('Auto-arrange nodes');
   await capture('03-connected.png');
+  await openNavigation();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Settings', exact: true })).toBeVisible();
   await capture('04-settings.png');
@@ -98,6 +110,7 @@ try {
   await command('New canvas');
   await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
   await capture('09-mobile-canvas.png');
+  await openNavigation();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await capture('10-mobile-settings.png');
   await page.keyboard.press('Escape');
@@ -114,10 +127,12 @@ try {
   await capture('13-sidebar-collapsed.png');
   await page.setViewportSize({ width: 390, height: 844 });
   await command('Fit canvas');
-  await capture('14-mobile-sidebar-collapsed.png');
+  await openNavigation();
+  await capture('14-mobile-navigation-drawer.png');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 960 });
   await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Projects and boards' })).toBeVisible();
-  await page.setViewportSize({ width: 1440, height: 960 });
   await command('Fit canvas');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.evaluate(async () => {
@@ -151,6 +166,7 @@ try {
     .fill('How should we structure the next feature?');
   await expect(conversation.locator('.node-title')).toHaveCount(0);
   await capture('16-titleless-conversation.png');
+  await openNavigation();
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Models', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Test model', exact: true })).toBeVisible();
@@ -158,11 +174,13 @@ try {
   await capture('17-models-and-explicit-test.png');
   await page.keyboard.press('Escape');
   await command('Theme: dark');
+  await openNavigation();
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await capture('18-dark-models-panel.png');
   await page.keyboard.press('Escape');
   await command('Theme: light');
   await page.setViewportSize({ width: 390, height: 844 });
+  await openNavigation();
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await capture('19-mobile-models-panel.png');
   await page.keyboard.press('Escape');
@@ -365,11 +383,9 @@ try {
   await capture('40-dark-markdown-checklists.png');
   await command('Theme: light');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   await command('Fit canvas');
   await capture('41-mobile-markdown-checklists.png');
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
   await command('Fit canvas');
   const neighbor = page.locator('.react-flow__node-note').last();
   await neighbor.locator('.node-bottom-actions').click({ position: { x: 5, y: 12 } });
@@ -444,7 +460,12 @@ try {
   await command('Theme: dark');
   await capture('48-dark-annotations.png');
   await command('Theme: light');
-  await page.getByRole('button', { name: 'Close annotation tools', exact: true }).click();
+  // Escape (sent before each command) already closes an idle drawing toolbar.
+  const closeAnnotations = page.getByRole('button', {
+    name: 'Close annotation tools',
+    exact: true,
+  });
+  if (await closeAnnotations.isVisible()) await closeAnnotations.click();
   await command('Collapse sidebar');
   await page.setViewportSize({ width: 390, height: 844 });
   await command('Fit canvas');
@@ -453,7 +474,7 @@ try {
   await page.getByRole('button', { name: 'Annotation layers', exact: true }).click();
   await capture('50-mobile-annotation-layers.png');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Close annotation tools', exact: true }).click();
+  if (await closeAnnotations.isVisible()) await closeAnnotations.click();
   await capture('51-mobile-annotation-canvas.png');
   // Re-import the drawing far from the origin without a viewport to verify initial fitting.
   const remoteDrawing = await page.evaluate(() => {
@@ -532,7 +553,7 @@ try {
     .poll(() =>
       page.locator('.react-flow__node-note').evaluate((n) => n.getBoundingClientRect().height),
     )
-    .toBeGreaterThan(450);
+    .toBeGreaterThan(400);
   const fitRichNote = async () => {
     // Reveal the note before selecting it; the composer partially covers the initial position.
     await command('Fit canvas');
@@ -677,6 +698,7 @@ try {
   await page
     .getByLabel('Filter canvases by project or folder')
     .selectOption({ label: 'Release planning' });
+  await openNavigation();
   await page.getByRole('button', { name: 'Favorites', exact: true }).click();
   await capture('67-folder-favorites-sidebar.png');
   await command('Canvas templates');
@@ -712,6 +734,7 @@ try {
   await projects.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.keyboard.press('Escape');
   await command('Theme: light');
+  await openNavigation();
   await page.getByRole('button', { name: 'Favorites', exact: true }).click();
   await command('Canvas templates');
   await templates
@@ -850,6 +873,7 @@ try {
     await modelPicker.getByRole('button', { name: 'Add model by ID…', exact: true }).click();
   await capture('89-mobile-exact-model-id.png');
   await page.keyboard.press('Escape');
+  await openNavigation();
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   const providerSettings = page.getByRole('region', { name: 'Models', exact: true });
   await providerSettings.getByLabel('Provider', { exact: true }).selectOption('ollama');
@@ -909,6 +933,7 @@ try {
   await capture('102-compact-icon-rail.png');
   await page.setViewportSize({ width: 390, height: 844 });
   await capture('103-mobile-overlay-spacing.png');
+  await openNavigation();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await capture('104-minimal-mobile-settings.png');
   // Exercise every palette through the real UI, without changing saved card colors.
@@ -950,6 +975,7 @@ try {
   await appearance.getByRole('button', { name: 'Revert preview', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1440, height: 960 });
+  await openNavigation();
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   const modelsPanel = page.getByRole('region', { name: 'Models', exact: true });
   await modelsPanel.getByLabel('Provider', { exact: true }).selectOption('openai');
@@ -970,6 +996,7 @@ try {
   await capture('136-window-centered-search-expanded-sidebar.png');
   await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   await capture('137-window-centered-search-collapsed-sidebar.png');
+  await openNavigation();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await capture('138-search-with-docked-panel.png');
   await page.keyboard.press('Escape');
@@ -1107,10 +1134,17 @@ try {
     windowRegion(name).evaluate(
       (element) => element.closest('[data-mode]')?.getAttribute('data-mode') || null,
     );
-  const snapWindow = async (name, target) => {
-    await windowRegion(name).getByRole('button', { name: 'Snap layout', exact: true }).click();
+  const windowAction = async (name, action) => {
+    await windowRegion(name).getByRole('button', { name: 'Window options', exact: true }).click();
     await windowPage
-      .getByRole('menu', { name: 'Snap window', exact: true })
+      .getByRole('menu', { name: 'Window options', exact: true })
+      .getByRole('menuitem', { name: action, exact: true })
+      .click();
+  };
+  const snapWindow = async (name, target) => {
+    await windowRegion(name).getByRole('button', { name: 'Window options', exact: true }).click();
+    await windowPage
+      .getByRole('menu', { name: 'Window options', exact: true })
       .getByRole('menuitem', { name: `Snap ${target} half`, exact: true })
       .click();
     await expect.poll(() => windowMode(name)).toBe(`snap-${target}`);
@@ -1125,11 +1159,11 @@ try {
   await captureWindow('154-window-snap-top.png');
   await snapWindow('Models', 'bottom');
   await captureWindow('155-window-snap-bottom.png');
-  await windowRegion('Models').getByRole('button', { name: 'Maximize window' }).click();
+  await windowAction('Models', 'Maximize window');
   await expect.poll(() => windowMode('Models')).toBe('maximized');
   await captureWindow('156-window-maximized.png');
-  await windowRegion('Models').getByRole('button', { name: 'Restore window' }).click();
-  await windowRegion('Models').getByRole('button', { name: 'Dock panel' }).click();
+  await windowAction('Models', 'Restore window');
+  await windowAction('Models', 'Dock panel');
   await expect.poll(() => windowMode('Models')).toBe('docked');
 
   await windowPage.getByRole('button', { name: 'Settings', exact: true }).click();

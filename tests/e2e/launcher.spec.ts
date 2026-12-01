@@ -46,7 +46,7 @@ test('one launcher finds actions, cards and content; ">" narrows to commands', a
   await expect(launcher.getByRole('group', { name: 'Cards' }).getByRole('option')).toHaveCount(12);
   const content = launcher.getByRole('group', { name: 'Messages & notes' });
   await expect(content.getByRole('option')).toHaveCount(9);
-  await expect(launcher.getByRole('status')).toHaveText('12 matches.');
+  await expect(launcher.getByRole('status')).toHaveText('12 matches');
   const showAll = content.getByRole('option', { name: /^Show all 12 matches/ });
   await expect(showAll).toBeVisible();
 

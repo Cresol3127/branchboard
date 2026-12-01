@@ -80,7 +80,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .annotation-options select {
   max-width: 120px;
@@ -98,7 +98,7 @@
 }
 .annotation-panel p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin: 8px 2px 0;
 }
 .annotation-layers > p {
@@ -224,7 +224,7 @@ button svg {
   min-height: 360px;
   margin: var(--window-inset);
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: var(--text);
   overflow: hidden;
@@ -253,7 +253,7 @@ button svg {
   gap: 8px;
   text-decoration: none;
   font-weight: 600;
-  font-size: 20px;
+  font-size: 22px;
   margin: 0 4px 28px;
 }
 .brand-mark {
@@ -270,9 +270,9 @@ button svg {
 }
 .search-button kbd {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   padding: 1px 4px;
 }
 .section-label {
@@ -291,7 +291,7 @@ button svg {
   width: 28px;
   display: grid;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: var(--surface);
 }
 .board-link {
@@ -300,7 +300,7 @@ button svg {
   padding: 10px;
   margin-bottom: 4px;
   border-radius: var(--radius-control);
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
 }
 .board-link span:not(.active-dot) {
@@ -425,7 +425,7 @@ button svg {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
   padding: 12px;
   color: var(--muted);
   width: 100%;
@@ -541,7 +541,7 @@ button svg {
   pointer-events: auto;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   padding: 4px;
   box-shadow: var(--shadow);
 }
@@ -711,7 +711,7 @@ button svg {
 }
 .rich-note-hint {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin: 6px 0 10px;
 }
 .rich-note-editor {
@@ -771,7 +771,7 @@ button svg {
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background-color: var(--surface);
 }
 .canvas-export .export-hint {
@@ -787,7 +787,7 @@ button svg {
   max-height: 320px;
   object-fit: contain;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: var(--bg);
 }
 .export-preview figcaption {
@@ -894,7 +894,7 @@ button svg {
   width: min(720px, calc(100% - 48px));
   padding: 10px 14px;
   border: 1px solid var(--node-border);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: 0 8px 32px #00000030;
 }
@@ -916,7 +916,7 @@ button svg {
   background-color: transparent;
   color: var(--text);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   padding: 2px 0;
   text-overflow: ellipsis;
 }
@@ -941,7 +941,7 @@ button svg {
 
 .composer-status-visible {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 6px;
 }
@@ -969,7 +969,7 @@ button svg {
   max-width: calc(100% - 32px);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   padding: 10px 12px;
   box-shadow: var(--shadow);
   font-size: 12px;
@@ -1068,10 +1068,10 @@ button svg {
   border-radius: var(--radius-control);
 }
 .markdown code {
-  font-size: 11px;
+  font-size: 12px;
   background: var(--panel);
   padding: 1px 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
 }
 .markdown table {
   border-collapse: collapse;
@@ -1101,7 +1101,7 @@ button svg {
   display: flex;
   gap: 4px;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   padding: 3px;
 }
@@ -1221,26 +1221,26 @@ button svg {
   right: 3px;
   bottom: 3px;
   border-width: 0 3px 3px 0;
-  border-bottom-right-radius: 24px;
+  border-bottom-right-radius: var(--radius-card);
   opacity: 0.7;
 }
 .react-flow__resize-control.handle.bottom.left::after {
   left: 3px;
   bottom: 3px;
   border-width: 0 0 3px 3px;
-  border-bottom-left-radius: 24px;
+  border-bottom-left-radius: var(--radius-card);
 }
 .react-flow__resize-control.handle.top.right::after {
   right: 3px;
   top: 3px;
   border-width: 3px 3px 0 0;
-  border-top-right-radius: 24px;
+  border-top-right-radius: var(--radius-card);
 }
 .react-flow__resize-control.handle.top.left::after {
   left: 3px;
   top: 3px;
   border-width: 3px 0 0 3px;
-  border-top-left-radius: 24px;
+  border-top-left-radius: var(--radius-card);
 }
 .react-flow__resize-control.handle:hover::after,
 .react-flow__resize-control.handle:active::after {
@@ -1420,7 +1420,7 @@ button svg {
 }
 .model-options strong span {
   font-weight: 400;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .model-options button {
@@ -1428,7 +1428,7 @@ button svg {
   width: 100%;
   padding: 8px;
   text-align: left;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -1457,7 +1457,7 @@ button svg {
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background-color: var(--panel);
   color: var(--text);
 }
@@ -1482,7 +1482,7 @@ button svg {
   flex-shrink: 0;
   margin: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -1514,7 +1514,7 @@ button svg {
 }
 .error {
   color: #b45664;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   padding: 8px 0;
 }
@@ -1528,12 +1528,12 @@ button svg {
   gap: 15px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12px;
 }
 .shortcuts dd {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .context-menu {
   position: fixed;
@@ -1554,7 +1554,7 @@ button svg {
   padding: 12px;
   text-align: left;
   font-size: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
 }
 .danger {
   color: #b45664;
@@ -1666,7 +1666,7 @@ button svg {
     padding-right: 16px;
   }
   .brand {
-    font-size: 20px;
+    font-size: 22px;
     gap: 4px;
     margin-left: 2px;
   }
@@ -1708,7 +1708,7 @@ button svg {
     padding: 10px 12px;
     width: calc(100% - 24px);
     bottom: 16px;
-    border-radius: 18px;
+    border-radius: var(--radius-card);
   }
   .composer-routing {
     gap: 6px;
@@ -1717,7 +1717,7 @@ button svg {
     display: none;
   }
   .composer-active {
-    font-size: 11px;
+    font-size: 12px;
   }
   .composer-model {
     display: none;
@@ -1727,48 +1727,18 @@ button svg {
   }
 
   .workspace {
-    --sidebar-width: 64px;
     --window-inset: 4px;
-    border-radius: 16px;
+    border-radius: var(--radius-card);
   }
   .workspace-main {
     margin: 0;
   }
-  .workspace-sidebar {
-    padding: 24px 8px 0;
-  }
-  .brand {
-    margin: 0 auto 25px;
-    justify-content: center;
-  }
-  .brand > span:last-child,
   .search-button > span,
-  .search-button > kbd,
-  .workspace-section,
-  .section-label,
-  .board-link > span:not(.canvas-number),
-  .sidebar-bottom > button > span {
+  .search-button > kbd {
     display: none;
   }
   .search-button {
     padding: 10px;
-    justify-content: center;
-  }
-  .board-link {
-    justify-content: center;
-    padding: 12px;
-  }
-  .workspace-sidebar nav {
-    margin-top: 20px;
-  }
-  .board-row > .icon-button {
-    display: none;
-  }
-  .sidebar-bottom {
-    padding-bottom: 20px;
-  }
-  .sidebar-bottom > button {
-    padding: 12px;
     justify-content: center;
   }
   .workspace-header {
@@ -1784,7 +1754,7 @@ button svg {
   }
   .breadcrumbs input {
     width: clamp(80px, 26vw, 160px);
-    font-size: 18px;
+    font-size: 16px;
   }
 
   .header-right {
@@ -1826,11 +1796,11 @@ button svg {
     left: 75px;
   }
   .shortcuts > div {
-    font-size: 11px;
+    font-size: 12px;
     gap: 8px;
   }
   .shortcuts dd {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 .sidebar-shell[data-collapsed='true']
@@ -1879,7 +1849,7 @@ button svg {
   overflow: auto;
   margin-block: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
 }
 .conversation-import-list label {
   display: flex;
@@ -1943,7 +1913,7 @@ button svg {
 .snapshot-item {
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   overflow-wrap: anywhere;
 }
 .snapshot-item small {

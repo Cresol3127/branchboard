@@ -143,7 +143,7 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
       options.push({
         provider: provider.id,
         model: id.trim(),
-        section: id === model ? 'Current · saved selection' : 'Added by ID',
+        section: id === model ? 'Current' : 'Added by ID',
       });
   }
   const local = provider.id === 'ollama';
@@ -282,14 +282,6 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
           return true;
         }}
       />
-      <ModelTest
-        provider={provider.id}
-        model={model}
-        savedSettings={JSON.stringify(provider)}
-        disabled={
-          busy || !provider.configured || Boolean(key.trim()) || baseURL !== provider.baseURL
-        }
-      />
       <div className="provider-actions essential-actions">
         <button className="primary" disabled={busy}>
           {busy ? 'Working…' : 'Save settings'}
@@ -300,6 +292,14 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
           </button>
         )}
       </div>
+      <ModelTest
+        provider={provider.id}
+        model={model}
+        savedSettings={JSON.stringify(provider)}
+        disabled={
+          busy || !provider.configured || Boolean(key.trim()) || baseURL !== provider.baseURL
+        }
+      />
       {status && (
         <p role="status" className="settings-feedback">
           {status}

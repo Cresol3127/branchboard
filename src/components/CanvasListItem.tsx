@@ -36,7 +36,7 @@ export function CanvasListItem({
         aria-description="Right-click, press Shift+F10, or long-press for canvas actions."
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title={`${name} · Right-click or long-press for actions`}
+        title={`${name}. Right-click or long-press for actions.`}
         className={`board-link ${active ? 'active' : ''}`}
         aria-current={active ? 'page' : undefined}
         onClick={(e) => {
@@ -73,13 +73,21 @@ export function CanvasListItem({
             const start = gesture.current;
             if (!start || !button.current?.isConnected) return;
             suppressClick.current = true;
-            open(start.x, start.y);
+            // Open just below the finger so the release never lands on the menu itself.
+            open(start.x, start.y + 16);
             cancelPress();
           }, 550);
         }}
         onPointerMove={(e) => {
           const start = gesture.current;
           if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) cancelPress();
+        }}
+        onTouchMove={(e) => {
+          // A scroll gesture may not deliver pointer moves; touch moves still cancel it.
+          const start = gesture.current;
+          const touch = e.touches[0];
+          if (start && touch && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 8)
+            cancelPress();
         }}
         onPointerUp={cancelPress}
         onPointerCancel={cancelPress}

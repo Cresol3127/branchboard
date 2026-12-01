@@ -69,13 +69,8 @@ export function ModelTest({
   return (
     <section className="model-test" aria-label="Test model">
       <h3>Test this model</h3>
-      <p className="muted">
-        Sends one tiny, output-limited request using the saved provider settings. No canvas content
-        is sent. Provider charges may apply.
-      </p>
-      {disabled && (
-        <p className="muted">Save key or endpoint changes first, then choose a model.</p>
-      )}
+      <p className="muted">Sends one tiny request. No canvas content is sent; charges may apply.</p>
+      {disabled && <p className="muted">Save your changes first.</p>}
       <div className="provider-actions">
         <button
           type="button"
@@ -92,7 +87,7 @@ export function ModelTest({
       </div>
       {result?.text && (
         <div role="status">
-          <strong>Model responded · {((result.elapsedMs || 0) / 1000).toFixed(2)}s</strong>
+          <strong>Model responded in {((result.elapsedMs || 0) / 1000).toFixed(2)}s</strong>
           <p className="test-response">{result.text}</p>
         </div>
       )}

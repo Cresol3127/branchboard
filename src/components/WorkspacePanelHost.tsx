@@ -32,7 +32,8 @@ export function WorkspacePanelHost() {
     const measure = () => {
       frame = 0;
       const workspace = root.getBoundingClientRect();
-      const sidebarWidth = sidebar.getBoundingClientRect().width;
+      // The phone drawer floats above the workspace and takes no layout width.
+      const sidebarWidth = sidebar.dataset.drawer ? 0 : sidebar.getBoundingClientRect().width;
       const headerHeight = header?.getBoundingClientRect().height || 64;
       const narrow = workspace.width - sidebarWidth < 820;
       const state = useWorkspacePanels.getState();

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { providerDefinitions, providerIds } from '../../src/providers';
-import { command } from './helpers';
+import { closeNavigation, command, openNavigation } from './helpers';
 const workspace = {
   currentId: 'first',
   boards: [
@@ -68,6 +68,7 @@ for (const width of [1440, 390]) {
     );
     await expect(page.locator('.node-title')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeHidden();
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Models', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Models', exact: true });
     await expect(panel).toBeVisible();
@@ -78,9 +79,10 @@ for (const width of [1440, 390]) {
     });
     expect(await page.locator('.react-flow__viewport').getAttribute('style')).toBe(transform);
     const rect = (await panel.boundingBox())!;
-    expect(rect.x).toBeGreaterThanOrEqual(width === 390 ? 64 : 256);
+    expect(rect.x).toBeGreaterThanOrEqual(width === 390 ? 0 : 256);
     expect(rect.x + rect.width).toBeLessThanOrEqual(width);
     await panel.getByLabel('API key', { exact: true }).fill('unsaved-fixture-only');
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Tips & shortcuts', exact: true }).click();
     const help = page.getByRole('region', { name: 'Help', exact: true });
     await expect(help).toBeVisible();
@@ -108,6 +110,7 @@ for (const width of [1440, 390]) {
         json: { status: 'passed', text: 'Test fixture transport result', elapsedMs: 12 },
       });
     });
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Models', exact: true }).click();
     await panel.getByRole('button', { name: 'Test model', exact: true }).click();
     await expect(panel.getByRole('status')).toContainText('Test fixture transport result');
@@ -186,13 +189,17 @@ for (const width of [1440, 390]) {
     const input = page.getByRole('textbox', { name: 'Message', exact: true });
     await input.fill('Keep this rail draft');
     const transform = await page.locator('.react-flow__viewport').getAttribute('style');
+    // Phones have no rail: the full list lives in the navigation drawer.
+    await openNavigation(page);
     await first.focus();
     await expect(first).toHaveAttribute('aria-current', 'page');
     const number = (await first.locator('.canvas-number').boundingBox())!;
     const link = (await first.boundingBox())!;
-    expect(link.width).toBe(44);
+    if (width > 700) {
+      expect(link.width).toBe(44);
+      expect(Math.abs(number.x + number.width / 2 - (link.x + link.width / 2))).toBeLessThan(1);
+    }
     expect(link.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(number.x + number.width / 2 - (link.x + link.width / 2))).toBeLessThan(1);
     await expect(nav.locator('.board-row > button:not(.board-link)')).toHaveCount(0);
     await page.keyboard.press('Shift+F10');
     const menu = page.getByRole('menu', { name: 'Canvas actions: First canvas', exact: true });
@@ -234,10 +241,12 @@ for (const width of [1440, 390]) {
     const input = page.getByRole('textbox', { name: 'Message', exact: true });
     await input.fill('Keep this confirmation draft');
     const transform = await page.locator('.react-flow__viewport').getAttribute('style');
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Models', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Models', exact: true });
     await panel.getByLabel('API key', { exact: true }).fill('unsaved-menu-fixture');
     const second = page.getByRole('button', { name: 'Second canvas', exact: true });
+    await openNavigation(page);
     await second.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Delete canvas' })).toHaveCount(0);
@@ -248,6 +257,7 @@ for (const width of [1440, 390]) {
       'page',
     );
     await expect(panel.getByLabel('API key', { exact: true })).toHaveValue('unsaved-menu-fixture');
+    await closeNavigation(page);
     await panel.getByRole('button', { name: 'Back to canvas', exact: true }).click();
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(panel).toHaveCount(0);
@@ -413,6 +423,7 @@ test('touch long-press opens canvas actions without switching canvases or activa
       workspace,
     );
     await page.goto('/');
+    await openNavigation(page);
     const second = page.getByRole('button', { name: 'Second canvas', exact: true });
     const rect = (await second.boundingBox())!;
     const session = await context.newCDPSession(page);
@@ -436,7 +447,11 @@ test('touch long-press opens canvas actions without switching canvases or activa
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(menu).toHaveCount(0);
     await second.tap();
-    await expect(second).toHaveAttribute('aria-current', 'page');
+    // Choosing a canvas closes the phone drawer, so read the list item directly.
+    await expect(page.locator('#workspace-sidebar [aria-label="Second canvas"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   } finally {
     await context.close();
   }

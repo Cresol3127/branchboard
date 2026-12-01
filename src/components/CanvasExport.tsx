@@ -75,11 +75,7 @@ export function CanvasExport({
   };
   return (
     <Modal title="Export canvas" kind="export" className="canvas-export" onClose={onClose}>
-      <p>
-        Export the whole canvas, not just the current view. Visible layers and current node
-        presentation are included; controls and the grid are omitted. Content overflowing a node
-        stays clipped.
-      </p>
+      <p>Exports the whole canvas, without controls or the grid.</p>
       <label>
         Format
         <select
@@ -93,8 +89,7 @@ export function CanvasExport({
         </select>
       </label>
       <p className="export-hint">
-        Up to 4,096 px per side / 16 megapixels. Large canvases scale down. PDF fits the same image
-        on one A4 page; text is not selectable. Use Markdown or JSON for complete text and backups.
+        Large canvases scale down. For full text, export Markdown instead.
       </p>
       {generating && <p role="status">Stop generation before exporting a stable canvas.</p>}
       {preview && previewVersion !== version && (
