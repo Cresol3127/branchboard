@@ -75,7 +75,7 @@
   border: 0;
   background: none;
   color: var(--text);
-  font-size: var(--md-type-body-large, 16px);
+  font-size: var(--md-type-body-medium, 14px);
   outline: none;
   caret-color: var(--primary);
 }
@@ -108,10 +108,10 @@
 .launcher-item {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 8px 16px 8px 12px;
+  min-height: 52px;
+  padding: 6px 12px 6px 10px;
   border-radius: var(--radius-card);
   color: var(--text);
   text-align: left;
@@ -129,8 +129,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--md-sys-color-surface-container-highest, var(--hover));
   color: var(--md-sys-color-on-surface-variant, var(--muted));
@@ -143,8 +143,8 @@
   color: var(--md-sys-color-on-primary, var(--surface));
 }
 .launcher-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 .launcher-text {
   display: flex;
@@ -159,13 +159,13 @@
   text-overflow: ellipsis;
 }
 .launcher-headline {
-  font-size: var(--md-type-body-large, 16px);
-  line-height: 24px;
+  font-size: var(--md-type-body-medium, 14px);
+  line-height: 20px;
 }
 .launcher-supporting {
   color: var(--muted);
-  font-size: var(--md-type-body-medium, 14px);
-  line-height: 20px;
+  font-size: var(--md-type-body-small, 12px);
+  line-height: 16px;
 }
 .launcher-item[aria-selected='true'] .launcher-supporting {
   color: color-mix(in srgb, currentColor 78%, transparent);

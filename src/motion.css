@@ -10,6 +10,10 @@
 button:not(:disabled):active {
   scale: 0.96;
 }
+/* The header search bar morphs into the launcher, so it never shrinks on press. */
+.header-search:not(:disabled):active {
+  scale: none;
+}
 .workspace-panel-host {
   overflow: visible;
   z-index: 8;
