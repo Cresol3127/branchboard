@@ -67,5 +67,13 @@ export type PublicProvider = {
   models: string[];
   extraModels: string[];
   defaultModel: string;
+  /** Hosted mode: the provider needs this computer (Ollama) and cannot be used. */
+  localOnly?: boolean;
 };
-export type AIConfig = { configured: boolean; model: string; providers: PublicProvider[] };
+export type AIConfig = {
+  /** 'hosted' when served from Vercel with accounts; absent or 'local' otherwise. */
+  mode?: 'local' | 'hosted';
+  configured: boolean;
+  model: string;
+  providers: PublicProvider[];
+};

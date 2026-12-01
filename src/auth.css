@@ -1,0 +1,187 @@
+/* Hosted mode: sign-in screen, loading states and the header account menu. Tokens only. */
+
+.auth-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--elevation-page);
+  color: var(--text);
+}
+.auth-card {
+  width: min(100%, 400px);
+  display: grid;
+  gap: 16px;
+  padding: 32px 28px 28px;
+  border-radius: var(--radius-card);
+  background: var(--elevation-card);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+.auth-card-compact {
+  justify-items: start;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--type-large);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.auth-brand .brand-mark {
+  display: grid;
+  width: 36px;
+}
+.auth-card h1 {
+  margin: 0;
+  font-size: var(--type-title);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.auth-lead,
+.auth-note,
+.auth-status {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.auth-note {
+  font-size: var(--type-small);
+}
+.auth-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auth-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.auth-provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--elevation-card);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--motion-effects-fast, 150ms) linear;
+}
+.auth-provider:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-highest);
+}
+.auth-provider:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.auth-provider:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.auth-error {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-field);
+  background: var(--md-sys-color-error-container, var(--elevation-bar));
+  color: var(--md-sys-color-on-error-container, var(--md-sys-color-error));
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+.auth-spinner {
+  flex: none;
+  animation: auth-spin 1s linear infinite;
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-spinner {
+    animation: none;
+  }
+}
+
+/* Header avatar: a 44px target with a 32px initial-letter avatar (no remote images). */
+.account-button {
+  position: relative;
+}
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.account-avatar-large {
+  width: 40px;
+  height: 40px;
+  font-size: var(--type-large);
+}
+.account-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-error);
+  border: 2px solid var(--elevation-bar);
+}
+.account-menu {
+  width: 280px;
+}
+.account-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+.account-identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.account-email {
+  font-size: var(--type-body);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-sync {
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.account-warning {
+  display: flex;
+  gap: 8px;
+  margin: 4px 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-field);
+  background: var(--md-sys-color-error-container, var(--elevation-bar));
+  color: var(--md-sys-color-on-error-container, var(--text));
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+.account-warning svg {
+  flex: none;
+}
+.account-menu .danger {
+  color: var(--md-sys-color-error);
+}

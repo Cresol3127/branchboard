@@ -24,3 +24,6 @@ releases/*/playwright-report/
 releases/*/dist/
 releases/*/screenshots/
 releases/*/*.tar.gz
+.vercel/
+.vercel
+.env*

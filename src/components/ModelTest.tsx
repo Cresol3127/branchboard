@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ProviderId } from '../providers';
 import { useIsPresent } from './Motion';
+import { apiFetch } from '../api';
 
 export function ModelTest({
   provider,
@@ -37,7 +38,7 @@ export function ModelTest({
     setBusy(true);
     setResult(null);
     try {
-      const response = await fetch(`/api/providers/${provider}/test-model`, {
+      const response = await apiFetch(`/api/providers/${provider}/test-model`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model }),

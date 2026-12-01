@@ -17,6 +17,8 @@ import {
   catalogSources,
   hasPublicCatalog,
 } from '../modelCatalog';
+import { apiFetch } from '../api';
+import { hostedMode } from '../hostedMode';
 
 export function ModelsPanel() {
   const providers = useStore((s) => s.providers);
@@ -30,7 +32,11 @@ export function ModelsPanel() {
       onClose={() => useStore.setState({ modelsOpen: false })}
     >
       <div className="dialog-body">
-        <p className="dialog-subtitle">Choose your AI provider. Keys stay on this server.</p>
+        <p className="dialog-subtitle">
+          {hostedMode
+            ? 'Choose your AI provider. Keys are encrypted on the server and never sent back to your browser.'
+            : 'Choose your AI provider. Keys stay on this server.'}
+        </p>
         <label htmlFor="settings-provider">Provider</label>
         <select
           id="settings-provider"
@@ -167,7 +173,7 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
     try {
       if (!removeKey && custom && !model.trim())
         throw new Error('Choose a model or add its exact ID before saving.');
-      const response = await fetch('/api/config', {
+      const response = await apiFetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -356,7 +362,7 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
                 setError('');
                 setStatus('');
                 try {
-                  const response = await fetch('/api/providers/ollama/test', {
+                  const response = await apiFetch('/api/providers/ollama/test', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ baseURL }),

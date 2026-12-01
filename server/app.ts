@@ -1,15 +1,22 @@
 import express from 'express';
+import { waitUntil } from '@vercel/functions';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isProviderId } from '../src/providers';
-import { publicModelCatalog, type CatalogOptions } from './modelCatalog';
+import { isProviderId, type ProviderId } from '../src/providers.js';
+import { bearerToken, type AuthUser } from './auth.js';
+import { assertPublicEndpoint } from './egress.js';
+import type { HostedServices, Lease, LeaseKind } from './hosted.js';
+import { publicModelCatalog, type CatalogOptions } from './modelCatalog.js';
 import {
   fetchModels,
+  hostedRegistry,
   providerRegistry,
   safeProviderError,
   streamChat,
+  userEndpointProviders,
   type ProviderOptions,
-} from './providers';
+  type Registry,
+} from './providers.js';
 
 /** Hostnames that always resolve to this machine. Anything else may be DNS rebinding. */
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -22,10 +29,22 @@ function hostnameOf(host: string | undefined) {
   }
 }
 
-export function createApp(
-  options: ProviderOptions & { catalog?: CatalogOptions; allowedHosts?: string[] } = {},
-) {
+export type AppOptions = ProviderOptions & {
+  catalog?: CatalogOptions;
+  allowedHosts?: string[];
+  /**
+   * Hosted mode (Vercel + Supabase): every API route needs a verified Supabase session, provider
+   * settings are per user and encrypted, Ollama is unavailable and user-chosen endpoints must
+   * be public HTTPS. Without it the server is the single-user local app.
+   */
+  hosted?: HostedServices & { checkEndpoint?: (baseURL: string) => Promise<void> };
+};
+
+type Session = { user: AuthUser; token: string };
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
+  const hosted = options.hosted;
   const allowedHosts = new Set([
     ...loopbackHosts,
     ...(options.allowedHosts ?? []).map((host) => host.trim().toLowerCase()).filter(Boolean),
@@ -36,13 +55,28 @@ export function createApp(
   };
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
-  // This is a single-user local server. Never send credentials to the browser.
-  const registry = providerRegistry(options);
+  // Never send credentials to the browser. Local mode has one registry for its one user;
+  // hosted mode loads each signed-in user's own registry per request.
+  const localRegistry = hosted ? undefined : providerRegistry(options);
+  const checkEndpoint = hosted?.checkEndpoint ?? ((url: string) => assertPublicEndpoint(url));
+  const discoveredByUser = new Map<string, Map<ProviderId, string[]>>();
+  const discoveredFor = (userId: string) => {
+    let entry = discoveredByUser.get(userId);
+    if (!entry) {
+      // A small per-instance cache; dropping it only costs a re-discovery.
+      if (discoveredByUser.size >= 1000) discoveredByUser.clear();
+      entry = new Map();
+      discoveredByUser.set(userId, entry);
+    }
+    return entry;
+  };
   const catalog = publicModelCatalog(options.catalog);
-  app.use('/api', (req, res, next) => {
+  const redirect: RequestRedirect = hosted ? 'error' : 'follow';
+
+  app.use('/api', async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     // An Origin that matches Host proves nothing under DNS rebinding (attacker.example can
-    // resolve to 127.0.0.1), so the Host itself must name this machine.
+    // resolve to 127.0.0.1), so the Host itself must be one this server answers to.
     if (!isAllowedHost(req.get('host'))) {
       res.status(403).json({
         error: 'Requests must use localhost. Add other hostnames to BRANCHBOARD_ALLOWED_HOSTS.',
@@ -50,13 +84,99 @@ export function createApp(
       return;
     }
     const origin = req.get('origin');
-    if (origin && new URL(origin).host !== req.get('host')) {
+    let originHost: string | undefined;
+    try {
+      originHost = origin ? new URL(origin).host : undefined;
+    } catch {
+      originHost = '';
+    }
+    if (origin && originHost !== req.get('host')) {
       res.status(403).json({ error: 'Cross-origin requests are not allowed.' });
+      return;
+    }
+    if (!hosted) {
+      next();
+      return;
+    }
+    const token = bearerToken(req.get('authorization'));
+    if (!token) {
+      res.status(401).json({ error: 'Sign in to continue.', code: 'signed_out' });
+      return;
+    }
+    try {
+      const user = await hosted.verify(token);
+      res.locals.session = { user, token } satisfies Session;
+    } catch {
+      res.status(401).json({ error: 'Your session expired. Sign in again.', code: 'expired' });
       return;
     }
     next();
   });
-  app.get('/api/config', (_req, res) => res.json(registry.publicConfig()));
+
+  const session = (res: express.Response) => res.locals.session as Session;
+  const registryFor = async (res: express.Response): Promise<Registry> => {
+    if (localRegistry) return localRegistry;
+    const { user, token } = session(res);
+    return hostedRegistry(hosted!.credentials(user, token), discoveredFor(user.id), checkEndpoint);
+  };
+  /** Outbound requests to a user-chosen endpoint are re-checked at use time in hosted mode. */
+  const checkOutbound = async (id: ProviderId, baseURL: string) => {
+    if (hosted && userEndpointProviders.includes(id)) await checkEndpoint(baseURL);
+  };
+  let active = 0;
+  let testing = false;
+  const acquire = async (res: express.Response, kind: LeaseKind, seconds: number) => {
+    if (hosted) {
+      const { user, token } = session(res);
+      return hosted.lease(user, token, kind, seconds);
+    }
+    if (active >= 5 || (kind === 'test' && testing)) return null;
+    active++;
+    if (kind === 'test') testing = true;
+    return {
+      async release() {
+        active--;
+        if (kind === 'test') testing = false;
+      },
+    } satisfies Lease;
+  };
+  /**
+   * Release a lease once, when the response ends for any reason. On Vercel, work after the
+   * response (or after a cancelled request) only completes inside waitUntil, so the release is
+   * registered there as soon as the lease exists; lease expiry is the backstop if it never runs.
+   */
+  const hold = (res: express.Response, lease: Lease) => {
+    let released: Promise<void> | undefined;
+    const release = () => (released ??= lease.release().catch(() => {}));
+    const ended = new Promise<void>((resolve) => {
+      res.once('close', resolve);
+      res.once('finish', resolve);
+    });
+    waitUntil(ended.then(release));
+    return release;
+  };
+  const unavailable = (res: express.Response) => {
+    if (!res.headersSent)
+      res.status(502).json({ error: 'Unable to load your provider settings. Please retry.' });
+  };
+
+  app.get('/api/session', (_req, res) => {
+    res.json(
+      hosted
+        ? { mode: 'hosted', user: { id: session(res).user.id, email: session(res).user.email } }
+        : { mode: 'local', user: null },
+    );
+  });
+  app.get('/api/config', async (_req, res) => {
+    let registry: Registry;
+    try {
+      registry = await registryFor(res);
+    } catch {
+      unavailable(res);
+      return;
+    }
+    res.json(registry.publicConfig());
+  });
   app.get('/api/models/catalog', async (req, res) => {
     res.json(await catalog.get(req.query.refresh === '1'));
   });
@@ -69,6 +189,13 @@ export function createApp(
     }
     if (!req.body?.provider && !req.body?.apiKey?.trim()) {
       res.status(400).json({ error: 'Enter a valid API key.' });
+      return;
+    }
+    let registry: Registry;
+    try {
+      registry = await registryFor(res);
+    } catch {
+      unavailable(res);
       return;
     }
     const { provider: _provider, ...patch } = req.body;
@@ -87,6 +214,17 @@ export function createApp(
       res.status(400).json({ error: 'Unknown AI provider.' });
       return;
     }
+    if (hosted && id === 'ollama') {
+      res.status(404).json({ error: 'Ollama is only available when BranchBoard runs locally.' });
+      return;
+    }
+    let registry: Registry;
+    try {
+      registry = await registryFor(res);
+    } catch {
+      unavailable(res);
+      return;
+    }
     if (!registry.ready(id)) {
       res.status(401).json({ error: 'Add API key in settings' });
       return;
@@ -96,9 +234,10 @@ export function createApp(
     res.on('close', () => controller.abort());
     const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15_000);
     try {
-      const models = await fetchModels(id, config, controller.signal);
+      await checkOutbound(id, config.baseURL);
+      const models = await fetchModels(id, config, controller.signal, config.baseURL, redirect);
       // Do not cache a response for settings which changed during the request.
-      if (JSON.stringify(config) === JSON.stringify(registry.get(id)))
+      if (JSON.stringify(config) === JSON.stringify(await registry.fresh(id)))
         registry.discover(id, models);
       res.json({ models });
     } catch (error) {
@@ -113,6 +252,11 @@ export function createApp(
     }
   });
   app.post('/api/providers/ollama/test', async (req, res) => {
+    if (hosted) {
+      // The server would fetch a user-supplied URL: never allowed when hosted.
+      res.status(404).json({ error: 'Ollama is only available when BranchBoard runs locally.' });
+      return;
+    }
     // Validate the draft URL without changing saved settings.
     const baseURL = req.body?.baseURL;
     try {
@@ -133,7 +277,7 @@ export function createApp(
       try {
         const models = await fetchModels(
           'ollama',
-          registry.get('ollama'),
+          localRegistry!.get('ollama'),
           controller.signal,
           baseURL.replace(/\/+$/, ''),
         );
@@ -148,8 +292,6 @@ export function createApp(
         });
     }
   });
-  let active = 0;
-  let testing = false;
   app.post('/api/providers/:provider/test-model', async (req, res) => {
     const id = req.params.provider;
     const model = req.body?.model;
@@ -166,24 +308,39 @@ export function createApp(
         .json({ error: 'Choose a provider and exact model ID. Only a model ID is accepted.' });
       return;
     }
+    let registry: Registry;
+    try {
+      registry = await registryFor(res);
+    } catch {
+      unavailable(res);
+      return;
+    }
     if (!registry.ready(id)) {
       res.status(401).json({ error: 'Save this provider’s settings before testing.' });
       return;
     }
-    if (active >= 5 || testing) {
+    const timeoutMs = options.timeoutMs ?? 30_000;
+    let lease: Lease | null;
+    try {
+      lease = await acquire(res, 'test', Math.ceil(timeoutMs / 1000) + 30);
+    } catch {
+      unavailable(res);
+      return;
+    }
+    if (!lease) {
       res
         .status(429)
         .json({ error: 'Another model test or too many conversations are running. Please wait.' });
       return;
     }
+    const release = hold(res, lease);
     const config = registry.get(id);
     const controller = new AbortController();
     const started = Date.now();
-    const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     res.on('close', () => controller.abort());
-    active++;
-    testing = true;
     try {
+      await checkOutbound(id, config.baseURL);
       let text = '';
       for await (const token of streamChat(
         id,
@@ -196,7 +353,7 @@ export function createApp(
           },
         ],
         controller.signal,
-        { maxOutputTokens: 128 },
+        { maxOutputTokens: 128, redirect },
       )) {
         text += token;
         if (text.length > 4096) {
@@ -209,7 +366,7 @@ export function createApp(
         throw new Error(
           'The model completed without a text response. Compatibility has not been confirmed.',
         );
-      if (JSON.stringify(config) !== JSON.stringify(registry.get(id)))
+      if (JSON.stringify(config) !== JSON.stringify(await registry.fresh(id)))
         throw new Error(
           'Provider settings changed during this test. Test the current settings again.',
         );
@@ -231,14 +388,20 @@ export function createApp(
         });
     } finally {
       clearTimeout(timeout);
-      active--;
-      testing = false;
+      void release();
     }
   });
   app.post('/api/chat', async (req, res) => {
     const provider = req.body?.provider ?? 'openai';
     if (!isProviderId(provider)) {
       res.status(400).json({ error: 'Unknown AI provider.' });
+      return;
+    }
+    let registry: Registry;
+    try {
+      registry = await registryFor(res);
+    } catch {
+      unavailable(res);
       return;
     }
     const config = registry.get(provider);
@@ -269,15 +432,24 @@ export function createApp(
       res.status(400).json({ error: 'Invalid conversation. Use up to 500 text messages.' });
       return;
     }
-    if (active >= 5) {
+    const timeoutMs = options.timeoutMs ?? 180_000;
+    let lease: Lease | null;
+    try {
+      lease = await acquire(res, 'chat', Math.ceil(timeoutMs / 1000) + 30);
+    } catch {
+      unavailable(res);
+      return;
+    }
+    if (!lease) {
       res.status(429).json({ error: 'Five conversations are already streaming. Please wait.' });
       return;
     }
-    active++;
+    const release = hold(res, lease);
     const controller = new AbortController();
     res.on('close', () => controller.abort());
-    const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 180_000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
+      await checkOutbound(provider, config.baseURL);
       const emit = (data: object) => {
         if (!res.headersSent) {
           res.setHeader('Content-Type', 'text/event-stream');
@@ -288,6 +460,7 @@ export function createApp(
       };
       for await (const token of streamChat(provider, config, model, messages, controller.signal, {
         onUsage: (usage) => emit({ usage }),
+        redirect,
       }))
         emit({ token });
       emit({ done: true });
@@ -308,7 +481,7 @@ export function createApp(
       }
     } finally {
       clearTimeout(timeout);
-      active--;
+      void release();
     }
   });
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }));

@@ -1,5 +1,5 @@
-import { isProviderId } from './providers';
-import type { Message, TokenUsage } from './types';
+import { isProviderId } from './providers.js';
+import type { Message, TokenUsage } from './types.js';
 
 const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;

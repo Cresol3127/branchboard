@@ -5,7 +5,7 @@
 - Implement the working canvas/node/conversation core described in `SPEC.md`; the specification also contains future features that are not implemented.
 - Release work is explicitly authorized by the owner: preserve original editions and artifacts, create a verified external backup before changes, and label redesigned editions with new versions and provenance. Never silently rewrite historical artifacts. Leave the pre-existing `data/` directory alone; it is not application storage.
 - Do not add placeholder AI, synthetic answers, nonfunctional controls, or hard-coded credentials. Deterministic AI fixtures belong only in tests.
-- This is a single-user local-first application, not a public authenticated service.
+- Two modes. **Local** (default; `npm run dev`, `npm start`): a single-user, local-first app with no accounts. **Hosted** (`BRANCHBOARD_MODE=hosted` on the server, `VITE_BRANCHBOARD_MODE=hosted` in the build; Vercel + Supabase): Google/GitHub sign-in, per-user encrypted provider keys and per-user synced canvases. Local behaviour must never depend on hosted code paths. Deploy runbook: `docs/deploy-vercel-supabase.md`.
 
 ## Stack
 
@@ -49,16 +49,32 @@ src/
     MessageBar.tsx      The composer: routing, branching/merging labels, model choice and send
     TokenComparison.tsx Collapsible token island for selections
     ConnectModal.tsx    Explicit, DAG-validated card connections from the node menu
+  auth.ts / api.ts      Hosted: Supabase client and session state; apiFetch adds the access token
+  sync.ts / syncCore.ts Hosted: canvas sync with Supabase; pure three-way reconcile
+  hostedMode.ts         Build-time mode flags (public VITE_ values only)
+  supabase.types.ts     Generated database types (regenerate after migrations)
+  components/SignIn.tsx, AccountMenu.tsx  Hosted sign-in screen and header account menu
 server/
-  index.ts              Environment configuration and listener
-  app.ts                createApp factory, config/chat API, security, static production serving
+  index.ts              Listener for npm run dev / npm start
+  config.ts             Mode selection and app options from the environment
+  app.ts                createApp factory, config/chat API, security, auth guard, static serving
+  auth.ts               Supabase JWT verification (JWKS) and Bearer parsing
+  hosted.ts             Hosted services: per-user credential store, stream leases, Vercel hosts
+  secrets.ts            AES-256-GCM sealing of provider keys
+  egress.ts             Public-HTTPS endpoint guard (SSRF) for hosted mode
   stream.ts             Shared incremental UTF-8/SSE parser (also used by browser)
+api/index.ts            Vercel Function entry (the same Express app in hosted mode)
+supabase/migrations/    Hosted database schema, RLS policies and lease function
+vercel.json             Vite build, /api rewrite, function duration/cancellation, region
 tests/
   graph.test.ts         Context merging, DAG validation and layout
   stream.test.ts        Arbitrary byte boundaries, UTF-8, CRLF and cancellation
   store.test.ts         Node operations, import/persistence, generation/history
   server.test.ts        Real HTTP integration against a local SSE test provider
+  hosted.test.ts        Hosted auth guard, key encryption/isolation, SSRF guard, leases, hosts
+  sync.test.ts          Sync reconcile rules and migration RLS assumptions
   e2e/workspace.spec.ts Browser navigation, graph operations, AI/history and backup flows
+  e2e/hosted/           Hosted mode against a fake in-browser Supabase (Playwright project "hosted", port 3100)
 public/favicon.svg     Brand mark
 vite.config.ts         React plugin, local API proxy, production chunk splitting
 vitest.config.ts       Node test configuration
@@ -77,7 +93,16 @@ playwright.config.ts   Browser and dev-server configuration
 - Call `checkpoint()` **before** a user mutation or at the start of a drag/resize/edit, not for every pointer movement, keystroke or streaming token. Keep selection changes out of history. Undo/redo is intentionally disabled during generation.
 - A stream is associated with its **originating board and node**, even if the user switches canvases. Abort when stopping/deleting, preserve partial content, report provider/transport errors, and never silently substitute fake content. Regenerate removes the last assistant reply without duplicating the user turn.
 - Credentials remain on the server. `GET /api/config` returns public provider configuration/status and model IDs, never keys. `POST /api/config` accepts a validated provider patch (and legacy `{ apiKey }`), persisted atomically with owner-only permissions. `POST /api/chat` accepts `{ provider, model, messages }`; endpoint URLs come only from validated server configuration. Responses are SSE JSON events `{ token }`, `{ done: true }`, or `{ error }`. Unknown API routes return JSON 404, not the SPA.
-- Do not enable permissive CORS. Preserve same-origin validation, body/message limits, concurrent-stream limits, timeout and disconnect cancellation. Never use `VITE_` variables for secrets. The server is local-only by default; production hosting would need authentication and per-user keys.
+- Do not enable permissive CORS. Preserve same-origin validation, body/message limits, concurrent-stream limits, timeout and disconnect cancellation. Never use `VITE_` variables for secrets. The server is local-only by default.
+- Hosted mode (`createApp({ hosted })`, wired from the environment in `server/config.ts`; Vercel entry `api/index.ts`):
+  - Every `/api/*` route needs `Authorization: Bearer <Supabase access token>`, verified locally against the project JWKS (`server/auth.ts`: issuer `<SUPABASE_URL>/auth/v1`, audience `authenticated`, ES256/RS256, no anonymous users). Missing → 401 `{ code: 'signed_out' }`; invalid/expired → 401 `{ code: 'expired' }`. Other 401s (provider not configured) carry no `code`, and the browser (`src/api.ts` `apiFetch`) only signs out on a coded 401. All browser calls to `/api` go through `apiFetch`.
+  - Provider settings load per request from the user's own `provider_credentials` rows through a Supabase client that carries **the user's token**, so RLS is the isolation boundary (no secret/service-role key is used). Keys are sealed with AES-256-GCM (`server/secrets.ts`, `BRANCHBOARD_ENCRYPTION_KEY`, AAD `<user_id>:<provider>`) and never leave the server; owners can read their own ciphertext, which is useless without the server key. Preview and production share one database, so they must share one encryption key.
+  - SSRF: Ollama and `/api/providers/ollama/test` are unavailable (404; the provider is marked `localOnly` and hidden in the UI). Built-in providers are pinned to their official endpoints. `custom`/`ollama_cloud` endpoints must be public HTTPS (`server/egress.ts`), checked on save and before every request, and hosted fetches refuse redirects.
+  - Host allowlist = loopback + `BRANCHBOARD_ALLOWED_HOSTS` + this deployment's `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL` and `VERCEL_URL`; never a `*.vercel.app` suffix.
+  - Stream limits use `acquire_stream_lease` (5 running requests per user, at most one model test), which holds across serverless instances; each lease is released from `waitUntil` (`@vercel/functions`) when the response closes or finishes, because work after a response or a cancelled request is otherwise lost on Vercel; leases also expire on their own after timeout + 30 s. Chat timeout 180 s fits Vercel Hobby's 300 s `maxDuration`; `supportsCancellation` lets a browser disconnect abort the upstream request.
+  - Supabase schema lives in `supabase/migrations/` (apply in order; regenerate `src/supabase.types.ts` after each). Every table has RLS with `to authenticated` policies of the form `(select auth.uid()) = user_id` and nothing granted to `anon`; functions pin `search_path = ''`. Run the Supabase security and performance advisors after every migration.
+  - Canvas sync (`src/sync.ts`, pure logic in `src/syncCore.ts`): the browser keeps its local copy and syncs boards per row with a revision check; when both sides changed, the server version keeps its place and the local version becomes a "conflict copy". Organization/current canvas are last-writer-wins in `workspace_meta`. Selection/drag state is not synced. Snapshots stay per device. `branchboard.sync.v1` records which account owns the local copy: when another account signs in on the same browser, the previous owner's workspace, sync record and snapshots move to `<key>:<user id>` and the page reloads; they come back when that owner signs in here again, and are never uploaded to or shown in another account. Sign-out syncs, warns about unsynced changes, stops autosave, sets the account's snapshots aside the same way and clears the workspace copy.
+  - UI: `components/SignIn.tsx` (sign-in, loading, OAuth error, session expired; local SVG brand glyphs, no remote images) and `components/AccountMenu.tsx` (header avatar at the far right of `.header-right`, email, sync status, Sign out). OAuth providers are listed once in `src/auth.ts` (`oauthProviders`). The tour starts after sign-in.
 - The development API proxy must preserve the browser's Host (`changeOrigin: false`), so legitimate settings/chat POST requests pass the same-origin guard. Test the actual Vite proxy, not only direct API calls or browser route fixtures.
 - Browser workspace storage is `{ boards, currentId, organization? }` at `branchboard.workspace.v1`; named snapshots use `branchboard.snapshots.v1`. Autosave is debounced 350 ms and flushed on pagehide. Never overwrite unreadable saved data silently; show a warning. Quota failures must be visible. Board JSON export is `{ version: 1, board }`; workspace backups additionally carry all boards, organization and snapshots. Validate the entire import before changing workspace state. App release versions are independent of backup schema versions.
 - Drag-to-connect, visible port editing and connection-suggestion previews are intentionally absent. Explicit connections are made only through the node menu's connect dialog (`ConnectModal`), which uses the same DAG validation. Keep legacy `portPositions` validation/import compatibility, but ignore stored port geometry in rendering and interaction. Branch and merge children must use collision-safe placement so they do not appear beneath an existing card. Trees grow downward: a branch's first child sits below its parent and later siblings fan out to the right; a merged child sits below both parents, centred between them (spacing constants in `store.ts`). New cards are revealed through `historyTarget.reveal`, which pans the minimum needed and never changes the zoom; creating a card must not refit the canvas, and an empty board is never auto-fitted when its first card appears.
@@ -111,7 +136,7 @@ npm run test:e2e     # requires Playwright Chromium and platform libraries
 npm run format      # format maintained source/docs, excludes releases/ and data/
 ```
 
-Run both test suites after graph, persistence, streaming or interaction changes. E2E AI responses are deterministic route fixtures; HTTP tests cover the actual proxy protocol against a local provider. Do not claim a live paid-provider check unless a real key/request was used. Respect `.gitignore` and keep test artifacts, `.env`, `node_modules`, and `dist` out of source control.
+Run both test suites after graph, persistence, streaming or interaction changes. Playwright runs two projects: `chromium` (local mode, port 3000) and `hosted` (a second Vite server on 3100 built with fake public Supabase values; `tests/e2e/hosted/fakeSupabase.ts` seeds a session and answers Auth/PostgREST/`/api` in the browser, so no real OAuth or network is used). Server-side auth is covered by `tests/hosted.test.ts` with locally signed JWTs. Server-side imports reachable from `api/index.ts` must use explicit `.js` extensions (Vercel runs them as native ESM). E2E AI responses are deterministic route fixtures; HTTP tests cover the actual proxy protocol against a local provider. Do not claim a live paid-provider check unless a real key/request was used. Respect `.gitignore` and keep test artifacts, `.env`, `node_modules`, and `dist` out of source control.
 
 ## QA Protocol
 

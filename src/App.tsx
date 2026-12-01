@@ -91,6 +91,12 @@ import { CanvasExport } from './components/CanvasExport';
 import { ConversationImport } from './components/ConversationImport';
 import { WorkspaceLibrary } from './components/WorkspaceLibrary';
 import { folderPath, folderSubtree } from './organization';
+import { apiFetch } from './api';
+import { initAuth, useAuth } from './auth';
+import { AccountMenu } from './components/AccountMenu';
+import { AuthSplash, SignIn } from './components/SignIn';
+import { hostedMode } from './hostedMode';
+import { startSync, stopSync, useSync } from './sync';
 
 const nodeTypes = { chat: CanvasNode, note: CanvasNode, group: CanvasNode };
 type Theme = 'light' | 'dark' | 'system';
@@ -652,7 +658,7 @@ function Workspace() {
   }, [theme, appearance]);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/config', { signal: controller.signal })
+    void apiFetch('/api/config', { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error('API unavailable');
         const config = await res.json();
@@ -1126,6 +1132,7 @@ function Workspace() {
             >
               {dark ? <Sun size={17} /> : <Moon size={17} />}
             </IconButton>
+            {hostedMode && <AccountMenu />}
           </div>
         </header>
         {state.storageError && (
@@ -1686,10 +1693,41 @@ function Workspace() {
   );
 }
 
-export default function App() {
+function WorkspaceRoot() {
   return (
     <ReactFlowProvider>
       <Workspace />
     </ReactFlowProvider>
   );
+}
+
+/** Hosted mode: sign in, load the account's canvases, then open the workspace. */
+function HostedApp() {
+  const status = useAuth((s) => s.status);
+  const userId = useAuth((s) => s.session?.user.id);
+  const sync = useSync();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(initAuth, []);
+  useEffect(() => {
+    if (status !== 'signedIn' || !userId) return;
+    void startSync(userId).catch(() => {});
+    return stopSync;
+  }, [status, userId, attempt]);
+  if (status === 'loading') return <AuthSplash message="Checking your session…" />;
+  if (status !== 'signedIn') return <SignIn />;
+  if (!sync.ready) {
+    const failed = sync.status === 'error' || sync.status === 'offline';
+    return (
+      <AuthSplash
+        message={failed ? sync.message : 'Loading your canvases…'}
+        error={failed}
+        onRetry={failed ? () => setAttempt((n) => n + 1) : undefined}
+      />
+    );
+  }
+  return <WorkspaceRoot />;
+}
+
+export default function App() {
+  return hostedMode ? <HostedApp /> : <WorkspaceRoot />;
 }
