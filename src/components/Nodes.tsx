@@ -31,6 +31,7 @@ import { NoteContent } from './NoteContent';
 import { useCanvasTextSelection } from './useCanvasTextSelection';
 import { ConnectModal } from './ConnectModal';
 import { ChatContent, copyText } from './ChatContent';
+import { useMergeBasket } from '../mergeBasket';
 
 function Anchors() {
   return (
@@ -70,6 +71,8 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
   useStore((s) => s.currentId);
   const streaming = useStore((s) => Boolean(s.streaming[id]));
   const historyBusy = useStore((s) => Object.values(s.streaming).some(Boolean));
+  const marked = useMergeBasket((s) => s.marked.includes(id));
+  const toggleMarked = () => useMergeBasket.getState().toggle(useStore.getState().currentId, id);
   const matchedMessage = useStore((s) =>
     s.historyTarget?.boardId === s.currentId && s.historyTarget.nodeId === id
       ? s.historyTarget.messageId
@@ -194,7 +197,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       aria-label={nodeLabel({ type, data })}
       // React Flow's nokey exempts card gestures from its Shift-rectangle capture handler.
       data-autosize={Boolean(data.autoSize)}
-      className={`board-node nokey ${type}-node ${expanded ? 'expanded' : ''} ${streaming ? 'streaming' : ''} color-${data.color}`}
+      className={`board-node nokey ${type}-node ${expanded ? 'expanded' : ''} ${streaming ? 'streaming' : ''} ${marked ? 'marked' : ''} color-${data.color}`}
       onPointerDownCapture={(e) => {
         // Mouse drags work on content; touch gestures inside scroll regions remain native scrolling.
         const region = (e.target as HTMLElement).closest('.messages, .note-body');
@@ -323,6 +326,20 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
         <div className="node-bottom-actions">
           {type === 'chat' && <ModelSelector id={id} data={data} streaming={streaming} />}
           <span className="node-bottom-spacer" />
+          <button
+            type="button"
+            className="card-merge nodrag"
+            aria-pressed={marked}
+            title={
+              marked
+                ? 'Marked for merge. Press to unmark.'
+                : 'Mark this card to merge it with others into one new card'
+            }
+            onClick={toggleMarked}
+          >
+            <GitMerge size={15} aria-hidden="true" />
+            {marked ? 'Marked' : 'Merge'}
+          </button>
           {type === 'chat' && data.messages.length > 0 && (
             <div className="card-actions" role="group" aria-label="Answer actions">
               {lastAnswer && (
@@ -408,6 +425,17 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
               >
                 <Link2 size={18} /> Connect: “{nodeLabel(selectedNodes[1])}” → “
                 {nodeLabel(selectedNodes[0])}”
+              </button>
+            )}
+            {type !== 'group' && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  toggleMarked();
+                  setMenu(null);
+                }}
+              >
+                <GitMerge size={18} /> {marked ? 'Unmark for merge' : 'Mark for merge'}
               </button>
             )}
             {mergeable && (

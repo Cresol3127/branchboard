@@ -114,7 +114,9 @@ test('merges exactly two selected parents into one shared child with combined co
   page,
 }) => {
   const calls = await setup(page);
-  const toolbarMerge = page.getByRole('button', { name: 'Merge selected parents', exact: true });
+  const toolbarMerge = page
+    .getByRole('toolbar', { name: 'Selection actions' })
+    .getByRole('button', { name: 'Merge', exact: true });
 
   await expect(toolbarMerge).toHaveCount(0);
   await select(page, 'alpha');
@@ -179,4 +181,43 @@ test('merges exactly two selected parents into one shared child with combined co
   await page.reload();
   await expect(page.locator('.react-flow__node-chat')).toHaveCount(4);
   await expect(page.locator('.react-flow__edge')).toHaveCount(4);
+});
+
+test('marks cards with their Merge buttons and confirms one merge with any number of parents', async ({
+  page,
+}) => {
+  await setup(page);
+  const basket = page.getByRole('region', { name: 'Merge cards' });
+  const merge = (id: string) =>
+    page.locator(`[data-id="${id}"]`).getByRole('button', { name: /^(Merge|Marked)$/ });
+  await expect(basket).toHaveCount(0);
+  await merge('alpha').click();
+  await expect(basket).toContainText('Mark one more card to merge.');
+  await expect(basket.getByRole('button', { name: /^Merge \d+ cards$/ })).toBeDisabled();
+  await merge('beta').click();
+  await merge('root').click();
+  await expect(merge('beta')).toHaveAttribute('aria-pressed', 'true');
+  await expect(basket.getByRole('listitem')).toHaveCount(3);
+  await expect(basket).toContainText('The new card will see all marked cards.');
+  // Unmarking from the overlay updates the card; Escape cancels everything.
+  await basket
+    .getByRole('button', { name: /^Remove .* from merge$/ })
+    .first()
+    .click();
+  await expect(basket.getByRole('listitem')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(basket).toHaveCount(0);
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
+
+  await merge('alpha').click();
+  await merge('beta').click();
+  await merge('root').click();
+  await basket.getByRole('button', { name: 'Merge 3 cards' }).click();
+  await expect(basket).toHaveCount(0);
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(4);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  const child = page.locator('.react-flow__node-chat.selected');
+  await expect(child.locator('.messages')).not.toContainText('Alpha question');
+  await command(page, 'Undo');
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
 });

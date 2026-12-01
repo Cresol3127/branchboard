@@ -98,6 +98,7 @@ import { AccountPanel, useAccountPanel } from './components/AccountPanel';
 import { CrashTestHook, NotFound } from './components/ErrorPages';
 import { AccountMenu } from './components/AccountMenu';
 import { AuthSplash, SignIn } from './components/SignIn';
+import { MergeBasket } from './components/MergeBasket';
 import { hostedMode } from './hostedMode';
 import { decideMerge, startGuest, startSync, stopSync, useSync } from './sync';
 
@@ -1170,15 +1171,6 @@ function Workspace() {
               <Plus size={18} />
               <span>New conversation</span>
             </button>
-            {mergeable && (
-              <IconButton
-                label="Merge selected parents"
-                title="Create a shared conversation from two selected cards"
-                onClick={mergeSelectedParents}
-              >
-                <GitMerge size={18} />
-              </IconButton>
-            )}
             {connectable && (
               <IconButton
                 label={
@@ -1476,6 +1468,7 @@ function Workspace() {
               })
             }
           />
+          <MergeBasket />
           <TokenComparison />
           {selectedEdge && (
             <div
