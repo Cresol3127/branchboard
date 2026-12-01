@@ -365,8 +365,8 @@ test('two answered cards merge and ask in one send, with a labelled selection ba
   const bar = page.getByRole('toolbar', { name: 'Selection actions' });
   await expect(bar.getByRole('button', { name: 'Merge', exact: true })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Delete 2 cards', exact: true })).toBeVisible();
-  // The token island stays a compact pill so it never covers the cards being merged.
-  await expect(page.locator('.token-island')).toHaveAttribute('data-collapsed', 'true');
+  // Selecting cards to merge never summons the token island: it is about branched conversations.
+  await expect(page.locator('.token-island')).toHaveCount(0);
   await expect(page.getByText('Merging 2 cards', { exact: true })).toBeVisible();
   await expect(input).toBeEnabled();
   await input.fill('Compare both answers');

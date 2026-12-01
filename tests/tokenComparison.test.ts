@@ -635,3 +635,75 @@ describe('token comparisons', () => {
     }
   });
 });
+
+describe('when the comparison applies', () => {
+  const board = (ids: string[], links: [string, string][], notes: string[] = []): Board => ({
+    id: 'b',
+    name: 'b',
+    updatedAt: 0,
+    nodes: [...ids.map(node), ...notes.map((id) => ({ ...node(id), type: 'note' as const }))],
+    edges: links.map(([source, target]) => ({ id: `${source}-${target}`, source, target })),
+  });
+
+  it('ignores a plain linear chain, a lone card and note-only connections', async () => {
+    const { branchingRoots } = await import('../src/tokenComparison');
+    expect(branchingRoots(board(['a'], []))).toEqual([]);
+    expect(
+      branchingRoots(
+        board(
+          ['a', 'b', 'c'],
+          [
+            ['a', 'b'],
+            ['b', 'c'],
+          ],
+        ),
+      ),
+    ).toEqual([]);
+    expect(branchingRoots(board(['a'], [['n', 'a']], ['n']))).toEqual([]);
+    expect(
+      branchingRoots(
+        board(
+          ['a', 'b'],
+          [
+            ['n', 'a'],
+            ['n', 'b'],
+          ],
+          ['n'],
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('finds trees with a fork or a merge, biggest first, with the root as head', async () => {
+    const { branchingRoots, treeMembers } = await import('../src/tokenComparison');
+    const b = board(
+      ['r', 'x', 'y', 'm', 'p', 'q', 's'],
+      [
+        ['r', 'x'],
+        ['r', 'y'],
+        ['x', 'm'],
+        ['y', 'm'],
+        ['p', 'q'],
+        ['p', 's'],
+      ],
+    );
+    expect(branchingRoots(b).map((n) => n.id)).toEqual(['r', 'p']);
+    expect([...treeMembers(b, 'r')].sort()).toEqual(['m', 'r', 'x', 'y']);
+  });
+
+  it('counts a merge of two separate conversations as branching', async () => {
+    const { branchingRoots } = await import('../src/tokenComparison');
+    const b = board(
+      ['a', 'b', 'm'],
+      [
+        ['a', 'm'],
+        ['b', 'm'],
+      ],
+    );
+    expect(
+      branchingRoots(b)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(['a', 'b']);
+  });
+});

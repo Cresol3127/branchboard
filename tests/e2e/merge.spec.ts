@@ -221,3 +221,27 @@ test('marks cards with their Merge buttons and confirms one merge with any numbe
   await command(page, 'Undo');
   await expect(page.locator('.react-flow__node-chat')).toHaveCount(3);
 });
+
+test('the token island belongs to branching conversations, not to selections', async ({ page }) => {
+  await setup(page);
+  const island = page.locator('.token-island');
+  // The canvas holds a root with two branches: the comparison is available without selecting.
+  await expect(island).toHaveAttribute('data-collapsed', 'true');
+  await select(page, 'alpha');
+  await select(page, 'beta', true);
+  await expect(island).toHaveAttribute('data-collapsed', 'true');
+  // It steps aside while cards are being marked for a merge.
+  await page
+    .locator('[data-id="root"]')
+    .getByRole('button', { name: /^(Merge|Marked)$/ })
+    .click();
+  await expect(page.getByRole('region', { name: 'Merge cards' })).toBeVisible();
+  await expect(island).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(island).toHaveAttribute('data-collapsed', 'true');
+  // A canvas without any branching does not show it at all.
+  await command(page, 'New canvas');
+  await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(1);
+  await expect(island).toHaveCount(0);
+});

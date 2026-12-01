@@ -410,6 +410,41 @@ export function findRootNode(board: Board, nodeId: string): BoardNode {
   return board.nodes.find((n) => n.id === currentId) || board.nodes.find((n) => n.id === nodeId)!;
 }
 
+/** Cards in the tree that starts at `rootId`: the root and everything downstream of it. */
+export function treeMembers(board: Board, rootId: string): Set<string> {
+  const members = new Set<string>();
+  const queue = [rootId];
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (members.has(id)) continue;
+    members.add(id);
+    for (const edge of board.edges) if (edge.source === id) queue.push(edge.target);
+  }
+  return members;
+}
+
+/**
+ * Conversation roots whose tree actually branches (a card with two or more follow-ups, or a
+ * card that merges two or more conversations), biggest tree first. Linear chains are left
+ * out: comparing a straight line with itself says nothing.
+ */
+export function branchingRoots(board: Board): BoardNode[] {
+  const chats = new Set(board.nodes.filter((n) => n.type === 'chat').map((n) => n.id));
+  const chatParents = (id: string) =>
+    board.edges.filter((e) => e.target === id && chats.has(e.source)).length;
+  const chatChildren = (id: string) =>
+    board.edges.filter((e) => e.source === id && chats.has(e.target)).length;
+  return board.nodes
+    .filter((n) => n.type === 'chat' && chatParents(n.id) === 0 && chatChildren(n.id) > 0)
+    .map((root) => ({
+      root,
+      members: [...treeMembers(board, root.id)].filter((id) => chats.has(id)),
+    }))
+    .filter(({ members }) => members.some((id) => chatChildren(id) >= 2 || chatParents(id) >= 2))
+    .sort((a, b) => b.members.length - a.members.length)
+    .map(({ root }) => root);
+}
+
 /** Analyze all downstream branches and sub-branches connected to a head node. */
 export function analyzeTreeFromHead(
   board: Board,

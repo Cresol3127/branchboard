@@ -56,14 +56,16 @@
 }
 
 @media (max-width: 768px) {
+  /* The drag offset is an inline style, so the phone layout must win over it. It sits below
+     the board tools instead of under them. */
   .token-island {
-    left: 12px;
-    right: 12px;
+    left: 12px !important;
+    right: 12px !important;
     translate: none;
     width: auto !important;
     min-width: 0;
     max-width: none;
-    top: 8px;
+    top: 64px !important;
   }
 }
 

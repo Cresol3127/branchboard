@@ -1,4 +1,4 @@
-import { Component, memo, useId, useState, type ReactNode } from 'react';
+import { Component, memo, useId, useMemo, useState, type ReactNode } from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -16,10 +16,12 @@ import { canConnect } from '../graph';
 import {
   analyzeSelection,
   analyzeTreeFromHead,
-  findRootNode,
+  branchingRoots,
   readTokenPrices,
   TOKEN_PRICES_KEY,
+  treeMembers,
 } from '../tokenComparison';
+import { useMergeBasket } from '../mergeBasket';
 import { formatCost } from '../tokens';
 import { providerDefinitions, type ProviderId } from '../providers';
 import type { BoardNode, ModelPrice } from '../types';
@@ -54,30 +56,30 @@ function loadPrices() {
   }
 }
 
-/** Memoized: it has no props, so parent re-renders on drag frames skip it entirely. */
+/**
+ * The branching-versus-linear comparison, shown only when this canvas has a conversation tree
+ * that actually branches or merges, and for the tree of the selected card (else the biggest
+ * one). It is a property of the conversation, not of a selection: choosing cards to merge or
+ * delete never summons it, and it stays out of the way while a merge is being set up.
+ * Memoized: it has no props, so parent re-renders on drag frames skip it entirely.
+ */
 export const TokenComparison = memo(function TokenComparison() {
   const board = useContentBoard();
-  const selected = board.nodes.filter((node) => node.selected && node.type === 'chat');
-
-  // Trigger when:
-  // 1. Single node selected that has connections (inbound or outbound)
-  const singleConnected =
-    selected.length === 1 &&
-    board.edges.some((e) => e.source === selected[0].id || e.target === selected[0].id);
-
-  // 2. Or two or more nodes selected
-  const shouldShow = singleConnected || selected.length >= 2;
-
-  const key = JSON.stringify([board.id, selected.map((node) => node.id).sort()]);
-  return shouldShow ? (
+  const merging = useMergeBasket((s) => s.marked.length > 0);
+  const roots = useMemo(() => branchingRoots(board), [board]);
+  const selected = board.nodes.find((node) => node.selected && node.type === 'chat');
+  const head =
+    (selected && roots.find((root) => treeMembers(board, root.id).has(selected.id))) || roots[0];
+  if (!head || merging) return null;
+  return (
     <TokenErrorBoundary>
       <ComparisonIsland
-        key={key}
-        headNode={singleConnected ? findRootNode(board, selected[0].id) : undefined}
-        activeNodeId={singleConnected ? selected[0].id : undefined}
+        key={`${board.id}:${head.id}`}
+        headNode={head}
+        activeNodeId={selected?.id}
       />
     </TokenErrorBoundary>
-  ) : null;
+  );
 });
 
 function ComparisonIsland({
