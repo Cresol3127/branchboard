@@ -85,9 +85,9 @@ test('the question stays in view and condenses while the answer scrolls', async 
   const full = await text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   await messages.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(messages).toHaveAttribute('data-scrolled', 'true');
-  const box = await card.boundingBox();
+  const region = await messages.boundingBox();
   const header = await card.locator('.card-question').boundingBox();
-  expect(header!.y - box!.y).toBeLessThan(4);
+  expect(header!.y - region!.y).toBeLessThan(4);
   await expect
     .poll(() => text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)))
     .toBeLessThan(full);
@@ -123,8 +123,14 @@ test('card actions appear for the card in use and keep their names', async ({ pa
   const card = await ask(page);
   const actions = card.getByRole('group', { name: 'Answer actions' });
   await expect(actions).toHaveCSS('opacity', '1');
-  for (const name of ['Copy answer', 'Regenerate', 'Branch'])
+  for (const name of ['Copy answer', 'Regenerate'])
     await expect(actions.getByRole('button', { name })).toBeVisible();
+  // Structure actions are labelled buttons in the card's strip, always visible.
+  const structure = card.getByRole('group', { name: 'Card structure' });
+  await expect(structure.getByRole('button', { name: 'Branch' })).toBeVisible();
+  await expect(structure.getByRole('button', { name: 'Merge' })).toBeVisible();
+  await expect(card.locator('.card-depth')).toHaveText('Root');
+  await expect(card.locator('.card-status')).toHaveText('Answered');
   await page.locator('.react-flow__pane').click({ position: { x: 30, y: 600 } });
   await page.mouse.move(5, 5);
   await expect(actions).toHaveCSS('opacity', '0');

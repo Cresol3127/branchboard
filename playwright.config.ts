@@ -50,6 +50,9 @@ export default defineConfig({
       url: 'http://localhost:3000',
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
+      // New workspaces start with the older three-card canvas most specs were written
+      // against; open /?empty-start to see the real, empty start page. Never set in builds.
+      env: { VITE_E2E_LEGACY_WELCOME: '1' },
     },
     {
       // Public test values only: the fake project never receives a request.

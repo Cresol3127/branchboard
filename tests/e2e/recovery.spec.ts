@@ -213,7 +213,7 @@ test('invalid workspace import is atomic; storage failure is visible; backup dia
     currentId: 'history',
     snapshots: [],
   });
-  await expect(page.getByRole('status')).toContainText('Invalid board');
+  await expect(page.locator('.toast')).toContainText('Invalid board');
   // The phone drawer is closed, so count the list itself rather than visible buttons.
   await expect(page.locator('#workspace-sidebar nav .board-link')).toHaveCount(1);
   const dialog = await openBackups(page);

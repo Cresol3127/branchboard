@@ -23,6 +23,7 @@ import {
   Bot,
   FolderOpen,
   GitBranch,
+  Sparkles,
   GitMerge,
   MessageCircle,
   Trash2,
@@ -797,6 +798,7 @@ function Workspace() {
     { label: 'Create a color palette', run: createPalette },
     { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => setHelp(true)) },
     { label: 'Take the tour', run: () => setTourOpen(true) },
+    { label: 'Create a sample canvas', run: state.addSampleBoard },
     { label: 'Export board backup (JSON)', run: exportJSON },
     {
       label: 'Backups & snapshots',
@@ -1433,10 +1435,10 @@ function Workspace() {
           </div>
           {!board.nodes.length && !board.annotations?.items.length && (
             <section className="canvas-greeting" aria-label="Get started">
-              <h2>Where should your ideas branch?</h2>
+              <h2>Ideas should not move in a straight line.</h2>
               <p>
-                Ask below to start a card. Every answer can branch, be compared, or merge with
-                another.
+                Start with one question. Branch anywhere, merge what works, and keep the context
+                that matters.
               </p>
               <div className="greeting-chips">
                 <button type="button" onClick={focusComposer}>
@@ -1453,6 +1455,10 @@ function Workspace() {
                 >
                   <ArrowUpFromLine size={18} aria-hidden="true" />
                   Import conversations
+                </button>
+                <button type="button" onClick={state.addSampleBoard}>
+                  <Sparkles size={18} aria-hidden="true" />
+                  Try a sample canvas
                 </button>
               </div>
             </section>

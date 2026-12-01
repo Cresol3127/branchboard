@@ -104,7 +104,12 @@ test('the empty-canvas greeting chips each perform their action', async ({ page 
   await command(page, 'New canvas');
   const greeting = page.getByRole('region', { name: 'Get started' });
   await expect(greeting).toBeVisible();
-  await expect(greeting).toContainText('Where should your ideas branch?');
+  await expect(greeting.getByRole('heading')).toHaveText(
+    'Ideas should not move in a straight line.',
+  );
+  await expect(greeting).toContainText(
+    'Start with one question. Branch anywhere, merge what works, and keep the context that matters.',
+  );
 
   await greeting.getByRole('button', { name: 'Ask a question' }).click();
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeFocused();
@@ -117,4 +122,42 @@ test('the empty-canvas greeting chips each perform their action', async ({ page 
   await greeting.getByRole('button', { name: 'Write a note' }).click();
   await expect(page.locator('.react-flow__node-note')).toHaveCount(1);
   await expect(greeting).toHaveCount(0);
+});
+
+test('a sample canvas shows notes, branches, a merge and a far connection', async ({ page }) => {
+  await page.goto('/');
+  await command(page, 'New canvas');
+  const greeting = page.getByRole('region', { name: 'Get started' });
+  await greeting.getByRole('button', { name: 'Try a sample canvas' }).click();
+  await expect(page.getByRole('textbox', { name: 'Canvas name' })).toHaveValue('Sample canvas');
+  await expect(greeting).toHaveCount(0);
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(5);
+  await expect(page.locator('.react-flow__node-note')).toHaveCount(4);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(8);
+  // Sample cards are empty on purpose: no invented answers.
+  await expect(page.locator('.message')).toHaveCount(0);
+  const merged = page.getByLabel('Merge · A branch + Another angle + A third angle', {
+    exact: true,
+  });
+  await expect(merged).toHaveCount(1);
+  // The same canvas is available from search at any time.
+  await command(page, 'Create a sample canvas');
+  await expect(page.getByRole('textbox', { name: 'Canvas name' })).toHaveValue('Sample canvas');
+});
+
+test('a new workspace opens on the start page with an empty canvas', async ({ page }) => {
+  await page.goto('/?empty-start');
+  const greeting = page.getByRole('region', { name: 'Get started' });
+  await expect(greeting.getByRole('heading')).toHaveText(
+    'Ideas should not move in a straight line.',
+  );
+  await expect(page.locator('.react-flow__node')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Canvas name' })).toHaveValue('My first canvas');
+  for (const name of [
+    'Ask a question',
+    'Write a note',
+    'Import conversations',
+    'Try a sample canvas',
+  ])
+    await expect(greeting.getByRole('button', { name })).toBeVisible();
 });

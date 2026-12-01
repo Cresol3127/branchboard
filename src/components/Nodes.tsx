@@ -19,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { currentBoard, useStore } from '../store';
-import { canConnect } from '../graph';
+import { canConnect, cardPosition } from '../graph';
 import { nodeLabel } from '../nodeLabel';
 import type { BoardNode } from '../types';
 import { IconButton, Menu } from './ui';
@@ -32,6 +32,14 @@ import { useCanvasTextSelection } from './useCanvasTextSelection';
 import { ConnectModal } from './ConnectModal';
 import { ChatContent, copyText } from './ChatContent';
 import { useMergeBasket } from '../mergeBasket';
+
+const statusLabel = {
+  empty: 'Empty',
+  asked: 'Waiting for an answer',
+  generating: 'Generating',
+  answered: 'Answered',
+  error: 'Failed',
+} as const;
 
 function Anchors() {
   return (
@@ -72,6 +80,13 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
   const streaming = useStore((s) => Boolean(s.streaming[id]));
   const historyBusy = useStore((s) => Object.values(s.streaming).some(Boolean));
   const marked = useMergeBasket((s) => s.marked.includes(id));
+  // "depth:parents" as one string, so a card re-renders only when its own place changes.
+  const place = useStore((s) => {
+    const b = currentBoard(s);
+    const p = cardPosition(id, b.nodes, b.edges);
+    return `${p.depth}:${p.parents}`;
+  });
+  const [depth, parents] = place.split(':').map(Number);
   const toggleMarked = () => useMergeBasket.getState().toggle(useStore.getState().currentId, id);
   const matchedMessage = useStore((s) =>
     s.historyTarget?.boardId === s.currentId && s.historyTarget.nodeId === id
@@ -184,6 +199,15 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
   }, [streaming]);
   const [copied, setCopied] = useState(false);
   const lastAnswer = [...data.messages].reverse().find((m) => m.role === 'assistant')?.content;
+  const status = streaming
+    ? 'generating'
+    : data.error
+      ? 'error'
+      : !data.messages.length
+        ? 'empty'
+        : data.messages[data.messages.length - 1].role === 'user'
+          ? 'asked'
+          : 'answered';
   const update = (values: Partial<BoardNode['data']>, record = false) =>
     state.updateNode(id, values, record);
   const choose = () =>
@@ -269,6 +293,44 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
             <NoteContent id={id} note={data.note} expanded={expanded} />
           ) : (
             <>
+              {type === 'chat' && (
+                <div className="card-strip">
+                  <span className="card-depth">
+                    {parents > 1 ? `Merge of ${parents}` : depth === 0 ? 'Root' : `Depth ${depth}`}
+                  </span>
+                  <span className="card-status" data-status={status} role="status">
+                    <span className="status-dot" aria-hidden="true" />
+                    {statusLabel[status]}
+                  </span>
+                  <span className="node-bottom-spacer" />
+                  <div className="card-structure nodrag" role="group" aria-label="Card structure">
+                    <button
+                      type="button"
+                      className="card-merge"
+                      disabled={streaming}
+                      title="Start a new card that continues from this one"
+                      onClick={() => revealNew(state.branch(id))}
+                    >
+                      <GitBranch size={15} aria-hidden="true" />
+                      Branch
+                    </button>
+                    <button
+                      type="button"
+                      className="card-merge"
+                      aria-pressed={marked}
+                      title={
+                        marked
+                          ? 'Marked for merge. Press to unmark.'
+                          : 'Mark this card to merge it with others into one new card'
+                      }
+                      onClick={toggleMarked}
+                    >
+                      <GitMerge size={15} aria-hidden="true" />
+                      {marked ? 'Marked' : 'Merge'}
+                    </button>
+                  </div>
+                </div>
+              )}
               <div
                 ref={contentRef}
                 className="messages sizing-region nowheel"
@@ -326,20 +388,22 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
         <div className="node-bottom-actions">
           {type === 'chat' && <ModelSelector id={id} data={data} streaming={streaming} />}
           <span className="node-bottom-spacer" />
-          <button
-            type="button"
-            className="card-merge nodrag"
-            aria-pressed={marked}
-            title={
-              marked
-                ? 'Marked for merge. Press to unmark.'
-                : 'Mark this card to merge it with others into one new card'
-            }
-            onClick={toggleMarked}
-          >
-            <GitMerge size={15} aria-hidden="true" />
-            {marked ? 'Marked' : 'Merge'}
-          </button>
+          {type === 'note' && (
+            <button
+              type="button"
+              className="card-merge nodrag"
+              aria-pressed={marked}
+              title={
+                marked
+                  ? 'Marked for merge. Press to unmark.'
+                  : 'Mark this card to merge it with others into one new card'
+              }
+              onClick={toggleMarked}
+            >
+              <GitMerge size={15} aria-hidden="true" />
+              {marked ? 'Marked' : 'Merge'}
+            </button>
+          )}
           {type === 'chat' && data.messages.length > 0 && (
             <div className="card-actions" role="group" aria-label="Answer actions">
               {lastAnswer && (
@@ -364,9 +428,6 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                   <RotateCcw size={16} />
                 </IconButton>
               )}
-              <IconButton label="Branch" onClick={() => revealNew(state.branch(id))}>
-                <GitBranch size={16} />
-              </IconButton>
             </div>
           )}
           <IconButton label="Collapse node" onClick={() => update({ collapsed: true }, true)}>

@@ -63,6 +63,8 @@ import {
   type ModelCatalogState,
 } from './modelCatalog';
 import { apiFetch } from './api';
+import { sampleBoard } from './sampleCanvas';
+import { legacyWelcome, useLegacyWelcome } from './legacyWelcome';
 
 const uid = () => crypto.randomUUID();
 const blankBoard = (name = 'Untitled canvas'): Board => ({
@@ -335,20 +337,9 @@ function loadWorkspace(): {
   } catch {
     protectSavedData = true;
   }
-  const board = blankBoard('My first canvas');
-  const chat = makeNode('chat', { x: 500, y: 40 });
-  chat.data.title = 'Where ideas begin';
-  const note = makeNode('note', { x: 40, y: 40 });
-  note.data.title = 'A little context';
-  note.data.note =
-    'A note holds the background for your thinking.\n\nFollow the connection → this conversation can use this note as context.';
-  const second = makeNode('note', { x: 500, y: 500 });
-  second.data.title = 'Make it your own';
-  second.data.color = 'sage';
-  second.data.note =
-    'Drag any card to make space. Double-click the canvas for a new thought.\n\nPress / to write · Ctrl / ⌘ K for commands.';
-  board.nodes = [chat, note, second];
-  board.edges = [{ id: uid(), source: note.id, target: chat.id }];
+  // A new workspace opens on an empty canvas, where the start page invites a first question.
+  const blank = blankBoard('My first canvas');
+  const board = useLegacyWelcome() ? legacyWelcome(blank, uid) : blank;
   return {
     boards: [board],
     organization: emptyOrganization(),
@@ -414,6 +405,8 @@ type State = {
   } | null;
   checkpoint: () => void;
   newBoard: () => void;
+  /** A new canvas that demonstrates notes, branching, merging and far connections. */
+  addSampleBoard: () => void;
   switchBoard: (id: string) => void;
   renameBoard: (name: string) => void;
   deleteBoard: (id?: string) => void;
@@ -1281,6 +1274,18 @@ export const useStore = create<State>((set, get) => {
     },
     newBoard: () => {
       const b = blankBoard();
+      protectSavedData = false;
+      set((s) => ({
+        boards: [...s.boards, b],
+        currentId: b.id,
+        past: [],
+        future: [],
+        storageError: '',
+        historyTarget: null,
+      }));
+    },
+    addSampleBoard: () => {
+      const b = sampleBoard();
       protectSavedData = false;
       set((s) => ({
         boards: [...s.boards, b],

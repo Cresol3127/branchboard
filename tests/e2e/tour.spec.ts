@@ -78,7 +78,7 @@ test('first launch walks the whole tour once and remembers it', async ({ page })
   await next(page).click();
   await expect(page.locator('.tour')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+  await expect(page.locator('.react-flow')).toBeVisible();
   await expect(page.locator('.tour')).toHaveCount(0);
 });
 
