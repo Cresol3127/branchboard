@@ -803,6 +803,47 @@ export const useStore = create<State>((set, get) => {
     }));
     return child.id;
   };
+  /**
+   * A provider was just connected. New questions (the message bar's default) and still-empty
+   * chat cards that point at a provider without a key switch to it, so the key works at once.
+   * Cards that already hold messages keep their model; a usable choice is never replaced.
+   */
+  const adoptConnectedProvider = (provider: PublicProvider) => {
+    const model = provider.defaultModel || provider.models[0];
+    if (!model) return;
+    const state = get();
+    const usable = (id: string | undefined) =>
+      state.providers.some((p) => p.id === (id || 'openai') && p.configured);
+    const choice = { provider: provider.id, model };
+    const boardId = state.currentId;
+    const pinned = state.composerModels[boardId];
+    // Without any choice yet, new questions go to OpenAI: that counts as the current choice.
+    const fallback = state.modelPreferences.recent[0] ?? { provider: 'openai' };
+    let changed = false;
+    if (pinned && !usable(pinned.provider)) {
+      set((s) => ({ composerModels: { ...s.composerModels, [boardId]: choice } }));
+      changed = true;
+    }
+    if (!pinned && !usable(fallback.provider)) {
+      // Recorded as the latest choice (not pinned), so a later pick on a card still wins.
+      state.rememberModel(choice);
+      changed = true;
+    }
+    set((s) => ({
+      boards: s.boards.map((b) => {
+        let touched = false;
+        const nodes = b.nodes.map((n) => {
+          if (n.type !== 'chat' || n.data.messages.length || s.streaming[n.id]) return n;
+          if (usable(n.data.provider)) return n;
+          touched = true;
+          return { ...n, data: { ...n.data, ...choice } };
+        });
+        if (touched) changed = true;
+        return touched ? { ...b, nodes } : b;
+      }),
+    }));
+    if (changed) set({ toast: `${provider.name} is connected. New questions now use ${model}.` });
+  };
   return {
     ...loadWorkspace(),
     composerDrafts: {},
@@ -1106,6 +1147,10 @@ export const useStore = create<State>((set, get) => {
         providers,
         modelDiscovery: discovery,
       });
+      // Saving a key for a provider makes it the choice wherever the current one cannot run.
+      const connected = providers.find((p) => p.id === changedProvider);
+      const wasConnected = previous.providers.find((p) => p.id === changedProvider)?.configured;
+      if (connected?.configured && !wasConnected) adoptConnectedProvider(connected);
     },
     refreshModels: async (id, signal) => {
       const providers = get().providers.filter((p) => p.configured && (!id || p.id === id));

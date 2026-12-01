@@ -1468,3 +1468,54 @@ describe('conversation state', () => {
     }
   });
 });
+
+describe('connecting a provider', () => {
+  const config = (connected: string[]) => ({
+    configured: connected.length > 0,
+    model: 'gpt-4o-mini',
+    providers: providerIds.map((id) => ({
+      id,
+      name: providerDefinitions[id].name,
+      configured: connected.includes(id),
+      hasKey: connected.includes(id),
+      baseURL: providerDefinitions[id].baseURL,
+      models: providerDefinitions[id].models,
+      extraModels: [],
+      defaultModel: providerDefinitions[id].models[0] || '',
+    })),
+  });
+
+  it('switches unusable choices and empty cards to the newly connected provider', () => {
+    const s = store.useStore.getState();
+    s.applyConfig(config([]));
+    const empty = s.addNode('chat', { x: 0, y: 0 });
+    const used = s.addNode('chat', { x: 400, y: 0 });
+    s.updateNode(used, {
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      messages: [{ id: 'm', role: 'user', content: 'Keep my model' }],
+    });
+    s.applyConfig(config(['google']), 'google');
+    const after = store.useStore.getState();
+    const google = providerDefinitions.google.models[0];
+    expect(after.modelPreferences.recent[0]).toEqual({ provider: 'google', model: google });
+    expect(board().nodes.find((n) => n.id === empty)?.data).toMatchObject({
+      provider: 'google',
+      model: google,
+    });
+    expect(board().nodes.find((n) => n.id === used)?.data).toMatchObject({ provider: 'openai' });
+    expect(after.toast).toContain('Google is connected');
+  });
+
+  it('leaves a usable choice alone', () => {
+    const s = store.useStore.getState();
+    s.applyConfig(config(['openai']));
+    const card = s.addNode('chat', { x: 0, y: 0 });
+    s.updateNode(card, { provider: 'openai', model: 'gpt-4o-mini' });
+    store.useStore.setState({ toast: '' });
+    s.applyConfig(config(['openai', 'google']), 'google');
+    expect(store.useStore.getState().modelPreferences.recent).toEqual([]);
+    expect(board().nodes.find((n) => n.id === card)?.data).toMatchObject({ provider: 'openai' });
+    expect(store.useStore.getState().toast).toBe('');
+  });
+});
