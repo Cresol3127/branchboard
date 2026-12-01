@@ -111,7 +111,7 @@ for (const width of [1440, 390]) {
     await openNavigation(page);
     await page.getByRole('button', { name: 'Tips & shortcuts', exact: true }).click();
     const help = page.getByRole('region', { name: 'Help', exact: true });
-    await expect(help.getByRole('heading', { level: 3 })).toHaveCount(8);
+    await expect(help.getByRole('heading', { level: 3 })).toHaveCount(9);
     await expect(help.getByRole('link', { name: 'Report a bug' })).toHaveAttribute(
       'href',
       'https://github.com/Cresol3127/branchboard/issues/new',

@@ -257,7 +257,109 @@ kbd {
 .node-bottom-actions > .model-selector:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 10%, transparent);
 }
-/* You and Assistant share one label style; the user's turn keeps its tinted bubble. */
+/* ---- Chat cards: the question is the header, the answer reads like a document --------
+   One card holds one question. The question stays in view (sticky) while the answer
+   scrolls; there are no chat-app labels or bubbles. Older multi-turn cards keep a thread
+   with small "You" / "Assistant" labels. */
+.chat-node .messages {
+  padding: 0 16px 12px;
+  scroll-padding-top: 72px;
+}
+.card-question {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  transition: box-shadow var(--motion-effects-fast) var(--ease-effects-fast);
+}
+.messages[data-scrolled='true'] .card-question {
+  box-shadow: 0 1px 0 var(--md-sys-color-outline-variant);
+}
+.markdown.question-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--type-large);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+  transition:
+    font-size var(--motion-effects-default) var(--ease-effects-default),
+    line-height var(--motion-effects-default) var(--ease-effects-default);
+}
+.question-text p {
+  margin: 0;
+}
+.question-text p + p {
+  margin-top: 6px;
+}
+/* Unselected cards show the first lines of a long question; selecting shows all of it.
+   Cards that size themselves to their content always show the whole question. */
+.react-flow__node:not(.selected) .board-node:not([data-autosize='true']) .question-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.card-answer {
+  position: relative;
+  margin: 0;
+}
+.card-answer + .card-answer {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.card-answer > .message-tools {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+  z-index: 1;
+}
+.card-question > .message-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+}
+/* Scrolling into the answer condenses the question, like an M3 collapsing top app bar. */
+.messages[data-scrolled='true'] .card-question {
+  padding-top: 10px;
+  padding-bottom: 8px;
+}
+.messages[data-scrolled='true'] .question-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--type-body);
+  line-height: 1.45;
+}
+.pending-line {
+  color: var(--muted);
+}
+.message.pending .markdown,
+.pending-line {
+  animation: thinking-pulse 1.6s var(--ease-effects-default) infinite;
+}
+@keyframes thinking-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Thread layout for older cards with several turns. */
+.message {
+  margin-bottom: 14px;
+}
 .message-label,
 .message.assistant .message-label {
   color: var(--muted);
@@ -268,10 +370,16 @@ kbd {
 .message.assistant .message-label::before {
   content: none;
 }
-.message.user {
+.message.user:not(.card-question) {
   margin-left: 0;
   border-radius: var(--radius-field);
   background: color-mix(in srgb, var(--text) 5%, var(--elevation-card));
+}
+.message.user.card-question {
+  margin: 0 -16px 4px;
+  padding: 16px 16px 10px 20px;
+  border-radius: 0;
+  background: var(--surface);
 }
 .message-tools {
   gap: 2px;
@@ -280,6 +388,177 @@ kbd {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
+}
+
+/* Answer typography: one rhythm, headings inside the type scale. */
+.markdown {
+  font-size: var(--type-body);
+  line-height: 1.6;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown blockquote {
+  margin: 0 0 10px;
+}
+.markdown :is(h1, h2) {
+  margin: 18px 0 6px;
+  font-size: var(--type-large);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.markdown :is(h3, h4, h5, h6) {
+  margin: 14px 0 4px;
+  font-size: var(--type-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.markdown :is(ul, ol) {
+  padding-left: 22px;
+}
+.markdown li {
+  margin: 3px 0;
+  line-height: 1.6;
+}
+.markdown li > p {
+  margin: 0;
+}
+.markdown li::marker {
+  color: var(--muted);
+}
+.markdown blockquote {
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--primary);
+  color: var(--muted);
+}
+.markdown hr {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+.markdown a {
+  color: var(--primary);
+  text-underline-offset: 2px;
+}
+.markdown :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  font-size: 0.88em;
+}
+.code-block {
+  margin: 0 0 12px;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--text) 5%, var(--elevation-card));
+}
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 4px 0 12px;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.code-copy:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.code-block pre {
+  margin: 0;
+  padding: 2px 12px 12px;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  font-size: var(--type-small);
+  line-height: 1.55;
+  tab-size: 2;
+  scrollbar-width: thin;
+}
+.code-block pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+.table-scroll {
+  margin: 0 0 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.markdown table {
+  display: table;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-small);
+  line-height: 1.45;
+}
+.markdown :is(th, td) {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  text-align: left;
+  vertical-align: top;
+}
+.markdown th {
+  font-weight: 600;
+  border-bottom-color: color-mix(in srgb, var(--text) 30%, transparent);
+}
+.markdown tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Card actions: Copy, Regenerate and Branch beside the model, shown when the card is in use. */
+.card-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--motion-effects-fast) var(--ease-effects-fast);
+}
+.board-node:is(:hover, :focus-within) .card-actions,
+.react-flow__node.selected .card-actions {
+  opacity: 1;
+}
+.card-actions .icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+}
+@media (hover: none) {
+  .card-actions {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-actions,
+  .card-question,
+  .question-text {
+    transition: none;
+  }
+  .message.pending .markdown,
+  .pending-line {
+    animation: none;
+  }
 }
 
 /* ---- Notes: tinted with their saved colour ---------------------------------------- */

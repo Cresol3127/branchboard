@@ -857,9 +857,6 @@ button svg {
   line-height: 1.6;
   color: var(--muted);
 }
-.conversation-bottom {
-  padding: 0 16px 16px;
-}
 .composer {
   display: flex;
   align-items: flex-end;
@@ -1091,20 +1088,6 @@ button svg {
   border-radius: var(--radius-small);
 }
 
-.conversation-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.conversation-actions button {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--muted);
-  padding: 3px;
-}
 .node-anchors {
   position: absolute;
   inset: 0;

@@ -1070,9 +1070,6 @@ html[data-window-interacting='true'] *::after {
   text-overflow: ellipsis;
   font-size: 14px;
 }
-.board-node.chat-node > .messages {
-  padding-top: 18px;
-}
 .chat-node .messages {
   flex: 1;
   min-height: 0;
