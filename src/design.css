@@ -1,0 +1,707 @@
+/* Design system rules — "Living branches". Loaded after every other stylesheet, so these
+   roles are the single source of truth for elevation, shape, type and fields.
+
+   Elevation (each step visibly lighter in dark; shadowed in light):
+     page   surface                     app background, sidebar, header
+     canvas surface-container-low       the canvas well
+     cards  surface-container           chat/note cards, docked panels
+     bars   surface-container-high      message bar, board tools, view controls,
+                                        token island, annotation toolbar, selection bar
+     popups surface-container-highest   menus, model picker, launcher, dialogs
+   Shape: 8 chips · 12 fields and menu rows · 20 cards and popups · full for buttons/bars.
+   Type: 12 / 14 / 16 / 22 / 32, Google Sans Flex only. */
+:root,
+:root[data-theme='dark'] {
+  --radius-chip: 8px;
+  --radius-field: 12px;
+  --radius-card: 20px;
+  --radius-full: 9999px;
+  --radius-small: var(--radius-chip);
+  --radius-control: var(--radius-card);
+  --radius-panel: var(--radius-card);
+  --radius-window: var(--radius-card);
+  --md-sys-shape-corner-extra-small: var(--radius-chip);
+  --md-sys-shape-corner-small: var(--radius-chip);
+  --md-sys-shape-corner-medium: var(--radius-field);
+  --md-sys-shape-corner-large: var(--radius-card);
+  --md-sys-shape-corner-large-increased: var(--radius-card);
+  --md-sys-shape-corner-extra-large: var(--radius-card);
+  --md-sys-shape-corner-extra-large-increased: var(--radius-card);
+  --md-sys-shape-corner-full: var(--radius-full);
+  --type-small: 12px;
+  --type-body: 14px;
+  --type-large: 16px;
+  --type-title: 22px;
+  --type-display: 32px;
+  --md-type-title-large: var(--type-title);
+  --md-type-title-medium: var(--type-large);
+  --md-type-body-large: var(--type-large);
+  --md-type-body-medium: var(--type-body);
+  --md-type-body-small: var(--type-small);
+  --md-type-label-large: var(--type-body);
+  --md-type-label-medium: var(--type-small);
+  --md-type-label-small: var(--type-small);
+  --elevation-page: var(--md-sys-color-surface);
+  --elevation-canvas: var(--md-sys-color-surface-container-low);
+  --elevation-card: var(--md-sys-color-surface-container);
+  --elevation-bar: var(--md-sys-color-surface-container-high);
+  --elevation-popup: var(--md-sys-color-surface-container-highest);
+  --surface: var(--elevation-card);
+  --popup-surface: var(--elevation-popup);
+  --popup-radius: var(--radius-card);
+  --popup-row-radius: var(--radius-field);
+  --bar-shadow: 0 1px 2px rgb(24 32 26 / 0.08), 0 4px 14px rgb(24 32 26 / 0.09);
+  --bar-height: 48px;
+  --focus-ring: 0 0 0 2px var(--palette-focus, var(--primary));
+}
+:root[data-theme='dark'] {
+  /* Tonal elevation carries depth in dark mode; shadows only separate. */
+  --bar-shadow: 0 1px 3px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.25);
+}
+
+/* ---- Elevation by component ---------------------------------------------------- */
+.workspace,
+.workspace-sidebar,
+.workspace-header {
+  background: var(--elevation-page);
+}
+.canvas-area {
+  background: var(--elevation-canvas);
+}
+.board-node,
+:root[data-theme='dark'] .board-node {
+  background: var(--elevation-card);
+}
+/* Floating bars: one tone, one shadow. Single-row bars are pills; the two-row message bar
+   and the token island use the card shape. */
+.message-bar,
+.board-tools,
+.view-controls,
+.annotation-panel,
+.token-island,
+.selection-bar > [role='toolbar'],
+.header-search {
+  border: 0;
+  outline: 0;
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+}
+.header-search {
+  box-shadow: none;
+}
+.board-tools,
+.view-controls,
+.selection-bar > [role='toolbar'],
+.header-search {
+  border-radius: var(--radius-full);
+}
+.message-bar,
+.token-island,
+.annotation-panel {
+  border-radius: var(--radius-card);
+}
+/* Fields inside bars and popups sit one step above their container. */
+.greeting-chips button {
+  background: var(--elevation-card);
+}
+.greeting-chips button {
+  border-radius: var(--radius-chip);
+}
+.greeting-chips button:hover {
+  background: color-mix(in srgb, var(--text) var(--md-sys-state-hover), var(--elevation-card));
+}
+.model-menu > input,
+.launcher-icon,
+.context-menu input {
+  background: color-mix(in srgb, var(--text) 6%, var(--elevation-popup));
+}
+
+/* ---- Fields: filled, rounded, one focus treatment ------------------------------ */
+select:not([multiple]):not([size]),
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
+    [type='file']
+  ),
+textarea {
+  border-radius: var(--radius-field);
+}
+select:not([multiple]):not([size]) {
+  min-height: 40px;
+  border: 0;
+  background-color: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font-size: var(--type-body);
+}
+select:not([multiple]):not([size]):hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--text) 10%, transparent);
+}
+:is(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--palette-focus, var(--primary));
+  outline-offset: 2px;
+  box-shadow: none;
+}
+:is(input, textarea, select):focus,
+:is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--palette-focus, var(--primary));
+  outline-offset: 0;
+  box-shadow: none;
+}
+/* Fields that carry their own container (composer, popup search) show only a caret. */
+.unified-composer textarea:focus,
+.unified-composer textarea:focus-visible,
+.model-menu > input:focus,
+.model-menu > input:focus-visible,
+.launcher-field input:focus,
+.launcher-field input:focus-visible,
+.react-flow__node textarea:focus,
+.react-flow__node [contenteditable='true']:focus {
+  outline: 0;
+}
+
+/* ---- Type: key chips use the UI family, not monospace -------------------------- */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: none;
+}
+
+/* One display moment: the canvas title and the empty-state greeting. */
+.canvas-greeting h2 {
+  max-width: 20ch;
+  color: var(--text);
+  font-size: var(--type-display);
+  font-weight: 600;
+  font-stretch: 88%;
+  letter-spacing: -0.5px;
+}
+
+/* ---- Cards ------------------------------------------------------------------------ */
+/* The tree is the hero: thicker family-coloured branches, and each conversation card
+   carries its family colour as a thin left edge so the structure reads at any zoom. The
+   edge is decorative only and never covers the 8px resize edge's hit area. */
+.react-flow__edge-path {
+  stroke-width: 3.5;
+}
+.react-flow__edge:hover .react-flow__edge-path,
+.react-flow__edge.related-edge .react-flow__edge-path {
+  stroke-width: 4.25;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 4.75;
+}
+.board-node {
+  position: relative;
+}
+.react-flow__node[class*='family-'] > .board-node::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  width: 4px;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--family-color);
+  pointer-events: none;
+  z-index: 1;
+}
+.react-flow__node.family-sage {
+  --family-color: var(--branch-sage);
+}
+.react-flow__node.family-blue {
+  --family-color: var(--branch-blue);
+}
+.react-flow__node.family-amber {
+  --family-color: var(--branch-amber);
+}
+.react-flow__node.family-rose {
+  --family-color: var(--branch-rose);
+}
+.react-flow__node.family-violet {
+  --family-color: var(--branch-violet);
+}
+.react-flow__node.family-teal {
+  --family-color: var(--branch-teal);
+}
+/* Footer: no divider; the model is one small chip, then a single collapse toggle. */
+.node-bottom-actions {
+  gap: 4px;
+  border-top: 0;
+}
+.node-bottom-spacer {
+  flex: 1;
+}
+.node-bottom-actions > .model-selector {
+  flex: 0 1 auto;
+  min-height: 28px;
+  max-width: 70%;
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.node-bottom-actions > .model-selector > svg:last-child {
+  display: none;
+}
+.node-bottom-actions > .model-selector:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+/* You and Assistant share one label style; the user's turn keeps its tinted bubble. */
+.message-label,
+.message.assistant .message-label {
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.message.assistant .message-label::before {
+  content: none;
+}
+.message.user {
+  margin-left: 0;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--text) 5%, var(--elevation-card));
+}
+.message-tools {
+  gap: 2px;
+}
+.message-tools .icon-button {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+}
+
+/* ---- Notes: tinted with their saved colour ---------------------------------------- */
+.board-node.note-node {
+  --note-tint: 0%;
+  background: color-mix(
+    in srgb,
+    var(--note-hue, transparent) var(--note-tint),
+    var(--elevation-card)
+  );
+}
+.note-node.color-amber {
+  --note-hue: var(--branch-amber);
+}
+.note-node.color-sage {
+  --note-hue: var(--branch-sage);
+}
+.note-node.color-blue {
+  --note-hue: var(--branch-blue);
+}
+.note-node.color-rose {
+  --note-hue: var(--branch-rose);
+}
+.note-node:is(.color-amber, .color-sage, .color-blue, .color-rose) {
+  --note-tint: 16%;
+}
+:root[data-theme='dark'] .note-node:is(.color-amber, .color-sage, .color-blue, .color-rose) {
+  --note-tint: 12%;
+}
+.note-node .node-bottom-actions {
+  background: transparent;
+}
+/* Note formatting: one quiet row of icon buttons, shown while the note is selected. */
+.note-toolbar {
+  gap: 2px;
+  padding: 8px 12px 4px;
+  border-bottom: 0;
+}
+.note-modes {
+  display: flex;
+  gap: 2px;
+  margin-right: 6px;
+  padding-right: 6px;
+  border-right: 1px solid var(--line);
+}
+.note-toolbar button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+.rich-note-toolbar {
+  padding: 0 0 6px;
+}
+/* Single-row floating bars share one height. */
+.board-tools,
+.view-controls {
+  min-height: var(--bar-height);
+  padding: 4px;
+}
+
+/* ---- Sidebar ------------------------------------------------------------------- */
+.workspace-section {
+  display: grid;
+  gap: 8px;
+}
+.workspace-sidebar .nav-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  color: var(--text);
+  font-size: var(--type-body);
+  font-weight: 500;
+  text-align: left;
+}
+.workspace-sidebar .nav-row > svg {
+  flex: none;
+  color: var(--muted);
+}
+.workspace-sidebar .nav-row:hover {
+  background: color-mix(in srgb, var(--text) var(--md-sys-state-hover), transparent);
+}
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 8px;
+}
+.filter-chips button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--md-sys-color-outline-variant, var(--line));
+  border-radius: var(--radius-chip);
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.filter-chips button:hover {
+  background: color-mix(in srgb, var(--text) var(--md-sys-state-hover), transparent);
+}
+.filter-chips button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container, var(--accent));
+  color: var(--md-sys-color-on-secondary-container, var(--on-accent));
+}
+.workspace-sidebar .folder-filter {
+  width: auto;
+  margin: 0 8px;
+}
+.sidebar-shell[data-collapsed='true'] .workspace-section {
+  display: none;
+}
+/* The phone drawer toggle replaces the rail toggle below 700px. */
+.drawer-toggle,
+.drawer-scrim {
+  display: none;
+}
+@media (max-width: 700px) {
+  .workspace {
+    --sidebar-width: 0px;
+  }
+  .sidebar-toggle {
+    display: none;
+  }
+  .drawer-toggle {
+    display: inline-grid;
+  }
+  .drawer-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgb(0 0 0 / 0.4);
+    animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+  }
+  .sidebar-shell,
+  .sidebar-shell[data-collapsed] {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 71;
+    width: min(320px, 86vw);
+    border-radius: 0 var(--radius-card) var(--radius-card) 0;
+    background: var(--md-sys-color-surface-container-low);
+    box-shadow: var(--md-sys-elevation-3);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform var(--motion-spatial-default) var(--ease-spatial-default),
+      visibility 0s linear var(--motion-spatial-default);
+  }
+  .sidebar-shell[data-drawer='open'] {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--motion-spatial-default) var(--ease-spatial-default);
+  }
+  .sidebar-shell .workspace-sidebar {
+    width: 100%;
+    padding: 16px 12px 0;
+    border-right: 0;
+    background: transparent;
+  }
+}
+
+/* ---- Menus --------------------------------------------------------------------- */
+.context-menu > button > svg,
+.context-menu > [role='menuitem'] > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+/* Model picker: the keyboard-active row is a light tint; the current model carries a
+   check mark only, so the two never look alike. */
+.model-menu .model-options [role='option'][data-active='true'] {
+  border-radius: var(--popup-row-radius);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+.model-menu .model-options [role='option'][aria-selected='true'] {
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+}
+.model-menu .model-options [role='option'][aria-selected='true'][data-active='true'] {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.model-menu .model-options [role='option'][aria-selected='true'] svg:last-child {
+  color: var(--primary);
+}
+
+/* ---- Panels -------------------------------------------------------------------- */
+/* One header layout for every panel: title and actions share a 64px row whose title
+   lines up with the app bar's canvas title. Long titles truncate instead of wrapping. */
+.workspace-panel-content > .docked-panel {
+  padding-top: 0;
+}
+.workspace-panel-content > .docked-panel > header {
+  flex-wrap: nowrap;
+  min-height: 64px;
+  top: 0;
+  margin: 0 -4px 4px;
+  padding: 0 4px;
+}
+.workspace-panel-content > .docked-panel > header .panel-title,
+.workspace-panel-content > .docked-panel > header .panel-drag-handle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.docked-panel > header h2,
+.modal > header h2 {
+  overflow: hidden;
+  font-size: var(--type-title);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.panel-window-actions {
+  flex: none;
+}
+.sheet-navigation {
+  margin-left: -8px;
+}
+@media (max-width: 700px) {
+  .workspace-panel-content > .docked-panel > header {
+    top: 0;
+  }
+}
+
+/* ---- Dialogs ------------------------------------------------------------------- */
+/* Connect: sentence-case section labels, plain rows with a hover state, tonal buttons. */
+.connect-modal-section-title,
+.connect-direction-badge {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.connect-modal-section-title {
+  color: var(--primary);
+}
+.connect-direction-badge {
+  color: var(--muted);
+}
+.connect-modal-list {
+  gap: 0;
+}
+.connect-modal-item {
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  padding: 8px 8px 8px 12px;
+}
+.connect-modal-item:hover {
+  background: color-mix(in srgb, var(--text) var(--md-sys-state-hover), transparent);
+}
+.connect-modal-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-secondary-container, var(--accent));
+  color: var(--md-sys-color-on-secondary-container, var(--on-accent));
+  font-size: var(--type-body);
+}
+/* Transient dialog titles truncate before the close button instead of running under it. */
+.modal > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modal > header .panel-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Action rows sit on their dialog's own surface: no band behind them. Sticky rows in
+   panels keep the panel surface so scrolled content never shows through. */
+.provider-actions {
+  background: transparent;
+}
+.docked-panel .provider-actions,
+.modal.library-dialog > header,
+.modal.settings-dialog > header {
+  background: var(--window-surface, var(--app-bg));
+}
+/* Destructive confirmations are filled error buttons. */
+.modal :is(.provider-actions, .history-dialog-actions, .dialog-actions) > button.danger {
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-error, var(--error));
+  color: var(--md-sys-color-on-error, #fff);
+  font-weight: 500;
+}
+.modal :is(.provider-actions, .history-dialog-actions, .dialog-actions) > button.danger:hover {
+  background: color-mix(in srgb, var(--md-sys-color-error) 88%, var(--md-sys-color-on-error));
+}
+.history-dialog-actions button,
+.dialog-actions button {
+  border-radius: var(--radius-full);
+}
+/* Storage problems: an M3 error banner in the layout above the canvas, never over it. */
+.storage-warning {
+  position: static;
+  z-index: auto;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  margin: 0 var(--window-inset, 8px) 8px;
+  padding: 8px 8px 8px 16px;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: var(--type-body);
+}
+.storage-warning > span {
+  flex: 1;
+}
+.storage-warning button {
+  flex: none;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: var(--radius-full);
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+.storage-warning button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+/* Export: the Format label sits above its field instead of overlapping it. */
+.canvas-export > label {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.canvas-export > label > select {
+  min-width: 200px;
+}
+/* Palette preview banner: on-palette tonal surface with a text button. */
+.palette-preview-notice {
+  border: 0;
+  background: var(--md-sys-color-secondary-container, var(--accent));
+  color: var(--md-sys-color-on-secondary-container, var(--on-accent));
+  font-size: var(--type-body);
+}
+.palette-preview-notice button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+}
+.palette-preview-notice button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+/* Connection context: a floating bar in the canvas's top-left corner, where no other
+   tool floats, instead of over the cards in the middle of the canvas. */
+.edge-preview {
+  top: 16px;
+  bottom: auto;
+  left: 16px;
+  transform: none;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 8px 8px 16px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+  font-size: var(--type-body);
+}
+.edge-preview-cards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.edge-preview-cards > strong {
+  overflow: hidden;
+  max-width: 22ch;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.edge-preview-cards > svg {
+  flex: none;
+  color: var(--muted);
+}
+.edge-preview small {
+  margin-top: 2px;
+  font-size: var(--type-small);
+}
+/* Phones: with no rail, the canvas title takes the room the rail used to. */
+@media (max-width: 700px) {
+  .header-left {
+    min-width: 0;
+  }
+  .breadcrumbs {
+    flex: 1;
+    min-width: 0;
+  }
+  .breadcrumbs input {
+    width: 100%;
+    min-width: 0;
+  }
+}

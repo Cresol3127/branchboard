@@ -1,9 +1,9 @@
 /* Shared popup surface: context menus, the model picker, the launcher and transient
-   dialogs all use one M3 menu treatment — the same tone as the header search bar, one
+   dialogs all use one M3 menu treatment — the highest surface tone, one
    corner size, level-2 elevation, no outline, and the same row states. Loaded last so it
    is the single source of truth for these surfaces. */
 :root {
-  --popup-surface: var(--md-sys-color-surface-container, var(--surface));
+  --popup-surface: var(--md-sys-color-surface-container-highest, var(--surface));
   --popup-radius: var(--md-sys-shape-corner-large-increased, 20px);
   --popup-shadow: var(--md-sys-elevation-2);
   --popup-row-radius: var(--md-sys-shape-corner-medium, 12px);
@@ -59,7 +59,7 @@
 .model-menu .model-options [role='option'][data-active='true'],
 .launcher-item[aria-selected='true'] {
   outline: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--popup-row-active);
   color: var(--popup-row-on-active);
 }
@@ -104,7 +104,7 @@
   min-height: 44px;
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--md-sys-color-surface-container-highest, var(--hover));
   color: var(--text);
   font-size: var(--md-type-body-medium, 14px);

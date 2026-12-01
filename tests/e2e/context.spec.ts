@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openNavigation } from './helpers';
 import { providerDefinitions, providerIds } from '../../src/providers';
 
 test('legacy context overrides remain effective and a removed legacy limit can be reset without losing the draft', async ({
@@ -136,6 +137,7 @@ test('legacy context overrides remain effective and a removed legacy limit can b
   expect(saved.contextExclude).toEqual(['parent']);
   expect(saved.contextTokenLimit).toBeUndefined();
   await page.setViewportSize({ width: 390, height: 844 });
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   const models = page.getByRole('region', { name: 'Models', exact: true });
   // Let the full-stage sheet finish its expressive scale before checking viewport fit.

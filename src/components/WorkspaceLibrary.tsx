@@ -39,10 +39,7 @@ export function WorkspaceLibrary({ onClose }: { onClose: () => void }) {
         </p>
       )}
       <>
-        <p className="muted">
-          Projects contain folders and canvases. Removing a project or folder keeps all canvases.
-          Organization changes are separate from canvas undo.
-        </p>
+        <p className="muted">Group canvases into projects. Removing one never deletes canvases.</p>
         <label>
           Location for {board.name}
           <select
@@ -54,7 +51,9 @@ export function WorkspaceLibrary({ onClose }: { onClose: () => void }) {
             {options}
           </select>
         </label>
-        <h3>Create a project or folder · {folders.length} / 100</h3>
+        <h3>
+          Create a project or folder <span className="count">{folders.length} of 100</span>
+        </h3>
         <form
           data-dirty={Boolean(name.trim())}
           onSubmit={(e) => {

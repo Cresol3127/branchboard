@@ -93,7 +93,7 @@ test('edits saved turns, cancels safely, supports undo and persists without AI r
   const question = page.locator('[data-message-id="question"]');
   await question.getByRole('button', { name: 'Edit message', exact: true }).click();
   let dialog = page.getByRole('region', { name: 'Edit message', exact: true });
-  await expect(dialog).toContainText('Later messages are kept');
+  await expect(dialog).toContainText('Later replies and branches');
   await dialog.getByRole('textbox').fill('Uncommitted change');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
@@ -162,7 +162,7 @@ test('searches across boards and opens a collapsed conversation at the matching 
   await input.fill('impossible phrase');
   await expect(dialog.getByRole('status')).toHaveText('No matching saved content.');
   await input.fill('HIDDEN NEEDLE');
-  await expect(dialog.getByRole('status')).toHaveText('1 match.');
+  await expect(dialog.getByRole('status')).toHaveText('1 match');
   await expect(dialog.locator('.launcher-results')).toContainText('History board · assistant');
   await input.press('ArrowDown');
   await page.keyboard.press('Enter');

@@ -43,10 +43,21 @@ export function searchWorkspace(boards: Board[], query: string, limit = 100) {
           boardName: board.name,
           nodeTitle: nodeLabel(node),
           source: candidate.source,
-          snippet: `${start ? '…' : ''}${candidate.content.slice(start, end)}${end < candidate.content.length ? '…' : ''}`,
+          snippet: `${start ? '…' : ''}${plainSnippet(candidate.content.slice(start, end))}${end < candidate.content.length ? '…' : ''}`,
         });
       }
     }
   }
   return { results, hasMore: false };
+}
+
+/** Snippets read as plain text: Markdown syntax is dropped and lines are joined. */
+export function plainSnippet(text: string) {
+  return text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, '')
+    .replace(/(\*\*|__|\*|_|~~|`+)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/^#{1,6}(?=\s|$)/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

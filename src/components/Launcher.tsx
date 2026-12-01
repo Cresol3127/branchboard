@@ -297,7 +297,7 @@ export function Launcher({
     : !needle
       ? 'Enter a phrase to search your saved history.'
       : content?.results.length
-        ? `${content.hasMore ? 'First ' : ''}${content.results.length} ${content.results.length === 1 ? 'match' : 'matches'}${content.hasMore ? ' — refine your search for more.' : '.'}`
+        ? `${content.hasMore ? 'First ' : ''}${content.results.length} ${content.results.length === 1 ? 'match' : 'matches'}${content.hasMore ? '. Refine your search for more.' : ''}`
         : 'No matching saved content.';
 
   let index = -1;

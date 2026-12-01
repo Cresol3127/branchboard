@@ -11,7 +11,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  LayoutGrid,
+  MoreHorizontal,
+  Menu as MenuIcon,
   Maximize2,
   Minimize2,
   Move,
@@ -204,12 +205,16 @@ export function Modal({
         restoreFrame.current = null;
         const state = useWorkspacePanels.getState();
         if (!transient && state.activeId && state.activeId !== id) return;
+        // A destination inside the closed phone drawer hands focus to the drawer's button.
+        const target = returnFocus.current?.closest('.sidebar-shell[data-drawer="closed"]')
+          ? document.querySelector<HTMLElement>('.workspace-header .drawer-toggle')
+          : returnFocus.current;
         if (
-          returnFocus.current?.isConnected &&
-          !returnFocus.current.closest('[inert]') &&
+          target?.isConnected &&
+          !target.closest('[inert]') &&
           (document.activeElement === document.body || el.contains(document.activeElement))
         )
-          returnFocus.current.focus({ preventScroll: true });
+          target.focus({ preventScroll: true });
       });
     };
   }, [active, id, present, transient]);
@@ -574,6 +579,15 @@ function WindowFrame({
         data-window-active={active}
       >
         <header className="panel-titlebar">
+          {!transient && (
+            <IconButton
+              label="Open navigation"
+              className="drawer-toggle sheet-navigation"
+              onClick={() => window.dispatchEvent(new Event('branchboard:open-navigation'))}
+            >
+              <MenuIcon size={20} />
+            </IconButton>
+          )}
           {!transient && canMove ? (
             <div
               className="panel-drag-handle nodrag"
@@ -599,45 +613,15 @@ function WindowFrame({
           )}
           {controls && entry && (
             <div className="panel-window-actions">
-              {showSnapMenu && (
-                <IconButton
-                  label="Snap layout"
-                  className="window-control"
-                  aria-haspopup="menu"
-                  aria-expanded={Boolean(snapMenu)}
-                  onClick={(event) => openSnapMenu(event.currentTarget)}
-                >
-                  <LayoutGrid size={17} />
-                </IconButton>
-              )}
               <IconButton
-                label={entry.maximized ? 'Restore window' : 'Maximize window'}
+                label="Window options"
                 className="window-control"
-                onClick={() =>
-                  entry.maximized
-                    ? useWorkspacePanels.getState().restore(id)
-                    : useWorkspacePanels.getState().maximize(id)
-                }
+                aria-haspopup="menu"
+                aria-expanded={Boolean(snapMenu)}
+                onClick={(event) => openSnapMenu(event.currentTarget)}
               >
-                {entry.maximized ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+                <MoreHorizontal size={18} />
               </IconButton>
-              {entry.mode === 'docked' && !entry.maximized ? (
-                <IconButton
-                  label="Pop out panel"
-                  className="window-control"
-                  onClick={() => useWorkspacePanels.getState().popOut(id)}
-                >
-                  <PictureInPicture2 size={17} />
-                </IconButton>
-              ) : (
-                <IconButton
-                  label="Dock panel"
-                  className="window-control"
-                  onClick={() => useWorkspacePanels.getState().dock(id)}
-                >
-                  <PanelRightOpen size={17} />
-                </IconButton>
-              )}
               <IconButton
                 label="Back to canvas"
                 className="window-control"
@@ -676,19 +660,55 @@ function WindowFrame({
           {notice}
         </div>
       )}
-      {snapMenu && (
-        <Menu x={snapMenu.x} y={snapMenu.y} label="Snap window" onClose={() => setSnapMenu(null)}>
-          {snapOptions.map((option) => (
-            <button
-              key={option.target}
-              role="menuitem"
-              aria-label={option.label}
-              onClick={() => doSnap(option.target)}
-            >
-              {option.icon}
-              <span>{option.label}</span>
-            </button>
-          ))}
+      {snapMenu && entry && (
+        <Menu
+          x={snapMenu.x}
+          y={snapMenu.y}
+          label="Window options"
+          onClose={() => setSnapMenu(null)}
+        >
+          <button
+            role="menuitem"
+            onClick={() => {
+              setSnapMenu(null);
+              if (entry.maximized) useWorkspacePanels.getState().restore(id);
+              else useWorkspacePanels.getState().maximize(id);
+            }}
+          >
+            {entry.maximized ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            <span>{entry.maximized ? 'Restore window' : 'Maximize window'}</span>
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setSnapMenu(null);
+              if (entry.mode === 'docked' && !entry.maximized)
+                useWorkspacePanels.getState().popOut(id);
+              else useWorkspacePanels.getState().dock(id);
+            }}
+          >
+            {entry.mode === 'docked' && !entry.maximized ? (
+              <PictureInPicture2 size={18} />
+            ) : (
+              <PanelRightOpen size={18} />
+            )}
+            <span>
+              {entry.mode === 'docked' && !entry.maximized ? 'Pop out panel' : 'Dock panel'}
+            </span>
+          </button>
+          {showSnapMenu && <hr />}
+          {showSnapMenu &&
+            snapOptions.map((option) => (
+              <button
+                key={option.target}
+                role="menuitem"
+                aria-label={option.label}
+                onClick={() => doSnap(option.target)}
+              >
+                {option.icon}
+                <span>{option.label}</span>
+              </button>
+            ))}
         </Menu>
       )}
     </>
@@ -748,6 +768,7 @@ export function Menu({
   onClose,
   children,
   className = '',
+  above = false,
 }: {
   x: number;
   y: number;
@@ -755,6 +776,8 @@ export function Menu({
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  /** Open upwards: `y` is where the menu's bottom edge sits (e.g. its trigger's top). */
+  above?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const present = useIsPresent();
@@ -774,12 +797,13 @@ export function Menu({
       menu.style.maxWidth = `${Math.max(160, width - 16)}px`;
       menu.style.overflowY = 'auto';
       const finalLeft = Math.max(left, Math.min(x, left + width - menu.offsetWidth - 16));
-      const finalTop = Math.max(top, Math.min(y, top + height - menu.offsetHeight - 20));
+      const wanted = above ? y - menu.offsetHeight : y;
+      const finalTop = Math.max(top, Math.min(wanted, top + height - menu.offsetHeight - 20));
       menu.style.left = `${finalLeft}px`;
       menu.style.top = `${finalTop}px`;
       menu.style.setProperty(
         '--menu-origin',
-        `${finalLeft < x ? 'right' : 'left'} ${finalTop < y ? 'bottom' : 'top'}`,
+        `${finalLeft < x ? 'right' : 'left'} ${above || finalTop < y ? 'bottom' : 'top'}`,
       );
     };
     position();
@@ -801,7 +825,7 @@ export function Menu({
       )
         previous.focus({ preventScroll: true });
     };
-  }, [x, y, present]);
+  }, [x, y, above, present]);
   // Read during the first render, before the menu moves focus to its first item.
   const [opener] = useState(() => menuTrigger(document.activeElement as HTMLElement | null));
   useEffect(() => {

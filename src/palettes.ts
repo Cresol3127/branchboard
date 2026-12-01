@@ -1,5 +1,5 @@
 import { argbFromHex, Contrast, lstarFromArgb } from '@material/material-color-utilities';
-import { colorTokens } from './theme';
+import { colorTokens, sageTokens } from './theme';
 
 export const colorRoles = {
   background: 'Background',
@@ -22,6 +22,13 @@ export type Palette = {
   id: string;
   name: string;
   description?: string;
+  /**
+   * Layered surfaces: page, canvas, cards, floating bars and popups each get their own
+   * tone derived from this palette's background and text. Built-in palettes are layered;
+   * custom palettes saved before layering keep their original surface mapping until the
+   * owner turns it on in the editor, so saved choices are never silently recolored.
+   */
+  layered?: boolean;
   light: PaletteColors;
   dark: PaletteColors;
 };
@@ -175,6 +182,7 @@ export const builtinPalettes: Palette[] = definitions.map(
     id,
     name,
     description,
+    layered: true,
     light: scheme(...(light as [string, string, string, string, string, string])),
     dark: scheme(...(dark as [string, string, string, string, string, string])),
   }),
@@ -198,8 +206,33 @@ export function paletteWarnings(colors: PaletteColors) {
     .filter(([a, b, minimum]) => contrast(colors[a], colors[b]) < minimum)
     .map(([a, b]) => `${colorRoles[a]} on ${colorRoles[b].toLowerCase()}`);
 }
+/**
+ * Elevation steps from one palette: page < canvas < cards < floating bars < popups.
+ * Dark steps lighten toward the text color; light cards lift toward white and floating
+ * surfaces darken slightly (their shadows carry the elevation). A hint of the accent keeps
+ * every neutral in the palette's own hue.
+ */
+export function layeredSurfaces(c: PaletteColors, dark: boolean) {
+  const tint = (color: string) => mix(color, c.accent, 0.025);
+  const toward = (amount: number) => tint(mix(c.background, c.text, amount));
+  return dark
+    ? {
+        surfaceContainerLowest: mix(c.background, '#000000', 0.25),
+        surfaceContainerLow: toward(0.035),
+        surfaceContainer: toward(0.07),
+        surfaceContainerHigh: toward(0.105),
+        surfaceContainerHighest: toward(0.14),
+      }
+    : {
+        surfaceContainerLowest: mix(c.background, '#ffffff', 0.85),
+        surfaceContainerLow: toward(0.025),
+        surfaceContainer: mix(c.background, '#ffffff', 0.85),
+        surfaceContainerHigh: toward(0.045),
+        surfaceContainerHighest: toward(0.065),
+      };
+}
 export function paletteTokens(palette: Palette | undefined, dark: boolean): Record<string, string> {
-  if (!palette) return colorTokens('#8DB89A', dark);
+  if (!palette) return sageTokens(dark);
   const c = dark ? palette.dark : palette.light;
   const tokens = colorTokens(c.accent, dark);
   const roles: Record<string, string> = {
@@ -209,11 +242,15 @@ export function paletteTokens(palette: Palette | undefined, dark: boolean): Reco
     onSurface: c.text,
     surfaceVariant: c.raised,
     onSurfaceVariant: c.muted,
-    surfaceContainerLowest: c.surface,
-    surfaceContainerLow: c.raised,
-    surfaceContainer: c.raised,
-    surfaceContainerHigh: c.hover,
-    surfaceContainerHighest: c.hover,
+    ...(palette.layered
+      ? layeredSurfaces(c, dark)
+      : {
+          surfaceContainerLowest: c.surface,
+          surfaceContainerLow: c.raised,
+          surfaceContainer: c.raised,
+          surfaceContainerHigh: c.hover,
+          surfaceContainerHighest: c.hover,
+        }),
     surfaceDim: c.surface,
     surfaceBright: c.hover,
     outline: c.border,

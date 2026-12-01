@@ -81,9 +81,13 @@ test('failed imports and cancellation leave work untouched, including mixed vali
   await upload(page, archive);
   await expect(dialog.getByRole('checkbox')).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
-  const box = (await dialog.boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // The full-width phone sheet settles from a slight scale; measure the settled box.
+  await expect
+    .poll(async () => {
+      const box = (await dialog.boundingBox())!;
+      return box.x >= 0 && box.x + box.width <= 390;
+    })
+    .toBe(true);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.react-flow__node')).toHaveCount(3);
   await expect(page.getByRole('textbox', { name: 'Canvas name', exact: true })).toHaveValue(

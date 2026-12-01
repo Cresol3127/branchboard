@@ -34,10 +34,8 @@ export function MessageHistory({
     >
       <p className="muted">
         {editing
-          ? 'Changes affect future AI context, including connected branches.'
-          : 'Remove only this message from future AI context, including connected branches.'}{' '}
-        Later messages are kept and may no longer match. No reply is regenerated automatically. You
-        can undo this change.
+          ? 'Later replies and branches keep their text. You can undo this.'
+          : 'Later replies and branches stay as they are. You can undo this.'}
       </p>
       <form
         data-dirty={editing && content !== message?.content}

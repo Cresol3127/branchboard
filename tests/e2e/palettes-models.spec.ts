@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { builtinPalettes, contrast } from '../../src/palettes';
 import { providerDefinitions, providerIds } from '../../src/providers';
+import { openNavigation } from './helpers';
 
 async function openAppearance(page: Page) {
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   return page.getByRole('region', { name: 'Settings', exact: true });
 }
@@ -60,8 +62,9 @@ test('all built-in palettes apply in both modes without changing workspace or vi
             .slice(0, 3)
             .map((n) => Number(n).toString(16).padStart(2, '0'))
             .join('')}`;
+        // The filled field is a translucent state layer over the panel surface.
         return {
-          background: hex(css.backgroundColor),
+          background: hex(getComputedStyle(el.closest('.modal')!).backgroundColor),
           text: hex(css.color),
           border: hex(css.borderTopColor),
           swatches: Array.from(document.querySelectorAll('.palette-swatches > span')).map(

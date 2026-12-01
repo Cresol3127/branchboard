@@ -50,14 +50,7 @@ export function ConversationImport({ onClose }: { onClose: () => void }) {
       className="conversation-import"
       onClose={close}
     >
-      <p>
-        Import text-only ChatGPT or Claude JSON exports, or a JSON object with a messages array
-        containing role and content. An array of conversations is also supported.
-      </p>
-      <p>
-        Each selected conversation becomes a new canvas. Existing work is kept. Files are processed
-        locally; nothing is sent to an AI provider and no credentials are imported.
-      </p>
+      <p>Import ChatGPT, Claude or messages JSON. Each conversation opens as a new canvas.</p>
       <label>
         Conversation JSON file
         <input
@@ -102,7 +95,7 @@ export function ConversationImport({ onClose }: { onClose: () => void }) {
       {preview && (
         <>
           <p role="status">
-            {preview.format} · {preview.boards.length} conversations found
+            {preview.boards.length} conversations found in this {preview.format} file
           </p>
           {preview.warnings.map((warning) => (
             <p key={warning} className="import-warning">

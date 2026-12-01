@@ -112,7 +112,7 @@
   width: 100%;
   min-height: 64px;
   padding: 8px 16px 8px 12px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   color: var(--text);
   text-align: left;
   transition:
@@ -121,7 +121,7 @@
 }
 /* Expressive selection: the active row fills and its shape rounds fully. */
 .launcher-item[aria-selected='true'] {
-  border-radius: 32px;
+  border-radius: var(--radius-card);
   background: var(--md-sys-color-secondary-container, var(--accent));
   color: var(--md-sys-color-on-secondary-container, var(--on-accent));
 }
@@ -183,7 +183,7 @@ svg.launcher-trailing {
 }
 kbd.launcher-trailing {
   padding: 2px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .launcher-empty {

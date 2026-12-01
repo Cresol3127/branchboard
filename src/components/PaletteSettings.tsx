@@ -8,7 +8,7 @@ import {
   type PaletteColors,
 } from '../palettes';
 import { useAppearance } from '../appearance';
-import { colorTokens } from '../theme';
+import { sageTokens } from '../theme';
 import { useIsPresent } from './Motion';
 
 function PaletteColorField({
@@ -82,7 +82,7 @@ export function PaletteSettings() {
   const custom = saved.custom.some((p) => p.id === active?.id);
   const edit = (copy = false) => {
     const fallback = (dark: boolean) => {
-      const t = colorTokens('#8DB89A', dark);
+      const t = sageTokens(dark);
       const read = (role: string) => t[`--md-sys-color-${role}`];
       return {
         background: read('surface'),
@@ -111,6 +111,7 @@ export function PaletteSettings() {
     if (!custom || copy) {
       next.id = crypto.randomUUID();
       next.name = `${base.name} copy`.slice(0, 60);
+      next.layered = true;
     }
     setEditingMode(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
     setBaseline(structuredClone(next));
@@ -142,7 +143,7 @@ export function PaletteSettings() {
             commit({ ...saved, active: e.target.value });
           }}
         >
-          <option value="default">Original · Sage</option>
+          <option value="default">Sage (original)</option>
           <optgroup label="Built-in palettes">
             {builtinPalettes.map((p) => (
               <option value={p.id} key={p.id}>
@@ -174,7 +175,7 @@ export function PaletteSettings() {
             style={{
               background: {
                 background: 'var(--app-bg)',
-                surface: 'var(--surface)',
+                surface: 'var(--md-sys-color-surface-dim, var(--surface))',
                 text: 'var(--text)',
                 accent: 'var(--primary)',
                 selection: 'var(--accent)',
@@ -244,7 +245,7 @@ export function PaletteSettings() {
           }}
         >
           <div className="palette-preview-notice">
-            <span>Live preview · unsaved</span>
+            <span>Previewing unsaved changes</span>
             <button type="button" onClick={cancel}>
               Revert preview
             </button>
@@ -270,10 +271,15 @@ export function PaletteSettings() {
               <option value="dark">Dark</option>
             </select>
           </label>
-          <p className="muted">
-            Preview follows the current appearance mode. Tune both variants; saved canvas/card
-            colors stay unchanged.
-          </p>
+          <label className="palette-layered">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.layered)}
+              onChange={(e) => update({ ...draft, layered: e.target.checked || undefined })}
+            />
+            Layered surfaces
+          </label>
+          <p className="muted">Preview follows the current mode. Tune both light and dark.</p>
           <div className="palette-color-grid">
             {Object.entries(colorRoles).map(([key, label]) => {
               const role = key as keyof PaletteColors;

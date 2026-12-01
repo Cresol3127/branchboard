@@ -34,7 +34,13 @@ export function validateAppearance(input: unknown): Appearance {
           return [role, value.toLowerCase()];
         }),
       ) as Palette['light'];
-    return { id: p.id, name: p.name.trim(), light: colors('light'), dark: colors('dark') };
+    return {
+      id: p.id,
+      name: p.name.trim(),
+      ...(p.layered === true ? { layered: true } : {}),
+      light: colors('light'),
+      dark: colors('dark'),
+    };
   });
   return {
     version: 1,

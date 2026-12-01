@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { providerDefinitions, providerIds, type PublicProvider } from '../../src/providers';
-import { command } from './helpers';
+import { command, openNavigation } from './helpers';
 import { catalogProviderIds } from '../../src/modelCatalog';
 
 const publicCatalog = (openaiModels?: string[]) => ({
@@ -383,9 +383,7 @@ test('updates public catalogs before keys, shows no unconfigured choices, and re
     .toContain('new-keyless-model');
   await page.reload();
   await trigger.click();
-  await expect(selector.locator('.model-section-label').first()).toHaveText(
-    'Recent · saved choices',
-  );
+  await expect(selector.locator('.model-section-label').first()).toHaveText('Recent');
   await expect(
     selector.getByRole('option', { name: 'new-keyless-model · OpenAI', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
@@ -408,6 +406,7 @@ test('allows keyboard custom IDs on mobile and keeps provider lists usable when 
   await page.route('**/api/providers/openai/models', (route) =>
     route.fulfill({ status: 404, json: { error: 'Listing models is not supported' } }),
   );
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   const settings = page.getByRole('region', { name: 'Models', exact: true });
   await settings.getByText('Models & advanced options', { exact: true }).click();
@@ -444,6 +443,7 @@ test('allows keyboard custom IDs on mobile and keeps provider lists usable when 
   await page.keyboard.press('Escape');
   await expect(page.locator('.react-flow__node-chat .model-selector')).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
+  await openNavigation(page);
   await page.getByRole('button', { name: 'Models', exact: true }).click();
   await settings.getByLabel('Provider', { exact: true }).selectOption('ollama');
   await settings.getByText('Models & advanced options', { exact: true }).click();

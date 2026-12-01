@@ -51,9 +51,14 @@ import {
   Type,
   Unlink,
   Link2,
+  Menu as MenuIcon,
+  ArrowRight,
+  AlertTriangle,
+  MessageSquarePlus,
+  Scan,
 } from 'lucide-react';
 import { absolutePosition, canConnect } from './graph';
-import { edgeFamilyColors } from './families';
+import { edgeFamilyColors, nodeFamilyColors } from './families';
 import { nodeLabel } from './nodeLabel';
 import { closeWorkspacePanel, useWorkspacePanels, type PanelKind } from './workspacePanels';
 import { WorkspacePanelHost } from './components/WorkspacePanelHost';
@@ -200,6 +205,39 @@ function Workspace() {
       // The toggle still works when browser storage is unavailable.
     }
   }, [sidebarCollapsed]);
+  // Phones use a modal navigation drawer instead of a rail; it always starts closed.
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 700px)').matches);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 700px)');
+    const sync = () => {
+      setPhone(media.matches);
+      if (!media.matches) setDrawerOpen(false);
+    };
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    const open = () => setDrawerOpen(true);
+    window.addEventListener('branchboard:open-navigation', open);
+    return () => window.removeEventListener('branchboard:open-navigation', open);
+  }, []);
+  // Choosing a canvas or opening a panel closes the phone drawer.
+  useEffect(() => setDrawerOpen(false), [board.id, panelState.activeId]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[role="menu"]')) return;
+      event.stopPropagation();
+      setDrawerOpen(false);
+      document.querySelector<HTMLElement>('.drawer-toggle:not([inert] *)')?.focus();
+    };
+    window.addEventListener('keydown', close, true);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('#workspace-sidebar .board-link.active')?.focus(),
+    );
+    return () => window.removeEventListener('keydown', close, true);
+  }, [drawerOpen]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const dragStart = useRef<XYPosition | null>(null);
   const file = useRef<HTMLInputElement>(null),
@@ -258,9 +296,13 @@ function Workspace() {
     }
     return ids;
   }, [board.nodes, board.edges]);
-  const edgeFamilies = useMemo(
-    () => edgeFamilyColors(board.nodes, board.edges),
+  const nodeFamilies = useMemo(
+    () => nodeFamilyColors(board.nodes, board.edges),
     [board.nodes, board.edges],
+  );
+  const edgeFamilies = useMemo(
+    () => edgeFamilyColors(board.nodes, board.edges, nodeFamilies),
+    [board.nodes, board.edges, nodeFamilies],
   );
   // React Flow re-renders a card or edge whenever its object identity changes. Reuse the
   // render objects of everything that did not change, so a drag frame re-renders only the
@@ -272,6 +314,7 @@ function Workspace() {
         const className = [
           textSelection ? 'nopan' : '',
           related.has(n.id) && !n.selected ? 'related-node' : '',
+          nodeFamilies.has(n.id) ? `family-${nodeFamilies.get(n.id)}` : '',
         ].join(' ');
         const cached = flowNodeCache.current.get(n);
         if (cached?.className === className) return cached;
@@ -279,7 +322,7 @@ function Workspace() {
         flowNodeCache.current.set(n, node);
         return node;
       }),
-    [board.nodes, related, textSelection],
+    [board.nodes, related, textSelection, nodeFamilies],
   );
   const flowEdgeCache = useRef(new WeakMap<Edge, Edge>());
   const flowEdges = useMemo(
@@ -717,10 +760,12 @@ function Workspace() {
     },
     { label: 'Toggle minimap', run: () => setMinimap((v) => !v) },
     { label: 'Toggle grid', run: () => setGrid((v) => !v) },
-    {
-      label: sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
-      run: () => setSidebarCollapsed((value) => !value),
-    },
+    phone
+      ? { label: 'Open navigation', run: () => setDrawerOpen(true) }
+      : {
+          label: sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+          run: () => setSidebarCollapsed((value) => !value),
+        },
     { label: 'Models', run: openModels },
     { label: 'Settings', run: openSettings },
     { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => setHelp(true)) },
@@ -878,11 +923,20 @@ function Workspace() {
       className={`workspace ${textSelection ? 'text-selection-mode' : ''} ${spacePressed ? 'space-panning' : ''}`}
       data-panel-open={Boolean(panelState.activeId)}
     >
-      <div className="sidebar-shell" data-collapsed={sidebarCollapsed}>
+      {phone && drawerOpen && (
+        <div className="drawer-scrim" aria-hidden onClick={() => setDrawerOpen(false)} />
+      )}
+      <div
+        className="sidebar-shell"
+        data-collapsed={phone ? false : sidebarCollapsed}
+        data-drawer={phone ? (drawerOpen ? 'open' : 'closed') : undefined}
+        inert={phone && !drawerOpen}
+      >
         <aside
           id="workspace-sidebar"
           className="workspace-sidebar"
           aria-label="Projects and boards"
+          role={phone && drawerOpen ? 'dialog' : undefined}
         >
           <a href="/" className="brand" aria-label="Branchboard home">
             <span className="brand-mark">
@@ -907,43 +961,57 @@ function Workspace() {
             <span>New canvas</span>
           </button>
           <div className="workspace-section">
-            <div className="project-heading">
-              <span className="project-icon">
-                <FolderOpen size={17} />
-              </span>
-              <button
-                onClick={() =>
-                  togglePanel('library', () => openPanel('library', () => setLibrary('projects')))
-                }
-              >
-                Projects & folders
-              </button>
-            </div>
-            <select
-              aria-label="Filter canvases by project or folder"
-              className="folder-filter"
-              value={activeFolderFilter}
-              onChange={(e) => setFolderFilter(e.target.value)}
+            <button
+              className="nav-row"
+              onClick={() =>
+                togglePanel('library', () => openPanel('library', () => setLibrary('projects')))
+              }
             >
-              <option value="all">All projects</option>
-              <option value="unfiled">Unfiled</option>
-              {[...folders]
-                .sort((a, b) => folderPath(a.id, folders).localeCompare(folderPath(b.id, folders)))
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {folderPath(f.id, folders)}
-                  </option>
-                ))}
-            </select>
-            <div className="library-sidebar-actions">
+              <FolderOpen size={18} aria-hidden />
+              <span>Projects & folders</span>
+            </button>
+            <div className="filter-chips" role="group" aria-label="Show canvases">
               <button
+                aria-pressed={activeFolderFilter === 'all'}
+                onClick={() => setFolderFilter('all')}
+              >
+                All
+              </button>
+              <button
+                aria-pressed={activeFolderFilter === 'unfiled'}
+                onClick={() => setFolderFilter('unfiled')}
+              >
+                Unfiled
+              </button>
+              <button
+                aria-label="Favorites"
+                title="Favorites"
                 aria-pressed={favoritesOnly}
                 onClick={() => setFavoritesOnly((value) => !value)}
               >
-                <Star size={14} />
-                Favorites
+                <Star size={16} aria-hidden fill={favoritesOnly ? 'currentColor' : 'none'} />
               </button>
             </div>
+            {folders.length > 0 && (
+              <select
+                aria-label="Filter canvases by project or folder"
+                className="folder-filter"
+                value={activeFolderFilter}
+                onChange={(e) => setFolderFilter(e.target.value)}
+              >
+                <option value="all">All projects</option>
+                <option value="unfiled">Unfiled</option>
+                {[...folders]
+                  .sort((a, b) =>
+                    folderPath(a.id, folders).localeCompare(folderPath(b.id, folders)),
+                  )
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {folderPath(f.id, folders)}
+                    </option>
+                  ))}
+              </select>
+            )}
           </div>
           <nav aria-label="Boards">
             <p className="section-label">Your canvases</p>
@@ -976,7 +1044,8 @@ function Workspace() {
               title="Workspace utilities"
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                setUtilities({ x: rect.left, y: rect.top - 220 });
+                // Open upwards from the button, measured by the menu itself, with an 8px gap.
+                setUtilities({ x: rect.left, y: rect.top - 8 });
               }}
             >
               <MoreHorizontal size={17} />
@@ -1009,9 +1078,19 @@ function Workspace() {
               label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!sidebarCollapsed}
               aria-controls="workspace-sidebar"
+              className="sidebar-toggle"
               onClick={() => setSidebarCollapsed((value) => !value)}
             >
               {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </IconButton>
+            <IconButton
+              label="Open navigation"
+              aria-expanded={drawerOpen}
+              aria-controls="workspace-sidebar"
+              className="drawer-toggle"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <MenuIcon size={20} />
             </IconButton>
             <div className="breadcrumbs">
               <input
@@ -1038,6 +1117,13 @@ function Workspace() {
             </IconButton>
           </div>
         </header>
+        {state.storageError && (
+          <div className="storage-warning" role="alert">
+            <AlertTriangle size={20} aria-hidden />
+            <span>{state.storageError}</span>
+            <button onClick={exportJSON}>Export backup</button>
+          </div>
+        )}
         <section ref={canvas} className="canvas-area" aria-label="Infinite canvas">
           <div
             className="board-tools"
@@ -1327,9 +1413,7 @@ function Workspace() {
           </div>
           {!board.nodes.length && !board.annotations?.items.length && (
             <section className="canvas-greeting" aria-label="Get started">
-              <h2>
-                <span className="ai-text">Hello.</span> Where should your ideas branch?
-              </h2>
+              <h2>Where should your ideas branch?</h2>
               <p>
                 Ask below to start a card. Every answer can branch, be compared, or merge with
                 another.
@@ -1369,15 +1453,24 @@ function Workspace() {
               aria-label="Connection context"
             >
               <GitBranch size={15} />
-              <span>
-                <strong>{board.nodes.find((n) => n.id === selectedEdge.source)?.data.title}</strong>{' '}
-                → {board.nodes.find((n) => n.id === selectedEdge.target)?.data.title}
-                <small>
-                  {selectedEdge.data?.historyMessageIds
-                    ? 'Through the branched turn'
-                    : 'Live upstream context'}
-                </small>
-              </span>
+              {(() => {
+                const from = board.nodes.find((n) => n.id === selectedEdge.source);
+                const to = board.nodes.find((n) => n.id === selectedEdge.target);
+                return (
+                  <span>
+                    <span className="edge-preview-cards">
+                      <strong>{from ? nodeLabel(from) : 'Missing card'}</strong>
+                      <ArrowRight size={14} aria-label="to" />
+                      <strong>{to ? nodeLabel(to) : 'Missing card'}</strong>
+                    </span>
+                    <small>
+                      {selectedEdge.data?.historyMessageIds
+                        ? 'Shares context up to the branched turn'
+                        : 'Shares all context from the parent'}
+                    </small>
+                  </span>
+                );
+              })()}
               <IconButton
                 label="Disconnect nodes"
                 onClick={() => {
@@ -1439,12 +1532,6 @@ function Workspace() {
           </Modal>
         )}
       </Presence>
-      {state.storageError && (
-        <div className="storage-warning" role="alert">
-          {state.storageError}
-          <button onClick={exportJSON}>Export backup</button>
-        </div>
-      )}
       {state.toast && (
         <div className="toast" role="status">
           {state.toast}
@@ -1513,17 +1600,17 @@ function Workspace() {
         {menu && (
           <Menu x={menu.x} y={menu.y} label="Canvas actions" onClose={() => setMenu(null)}>
             <button role="menuitem" onClick={() => add('chat', flow.screenToFlowPosition(menu))}>
-              New conversation
+              <MessageSquarePlus size={18} /> New conversation
             </button>
             <button role="menuitem" onClick={() => add('note', flow.screenToFlowPosition(menu))}>
-              New note
+              <StickyNote size={18} /> New note
             </button>
             <button role="menuitem" onClick={() => file.current?.click()}>
-              Import board backup
+              <FolderOpen size={18} /> Import board backup
             </button>
             {board.nodes.length > 0 && (
               <button role="menuitem" onClick={fit}>
-                Fit canvas
+                <Scan size={18} /> Fit canvas
               </button>
             )}
           </Menu>
@@ -1534,6 +1621,7 @@ function Workspace() {
           <Menu
             x={utilities.x}
             y={utilities.y}
+            above
             label="Workspace utilities"
             onClose={() => setUtilities(null)}
           >

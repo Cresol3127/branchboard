@@ -93,11 +93,21 @@ export function familyName(node: BoardNode) {
  * Notes inherit the family of the conversation they point at, so an input note
  * and the branch it starts read as one continuous path.
  */
-export function edgeFamilyColors(nodes: BoardNode[], edges: Edge[]) {
+/** The family colour each chat card shows, keyed by node ID (render-only). */
+export function nodeFamilyColors(nodes: BoardNode[], edges: Edge[]) {
   const colors = new Map<string, FamilyColor>();
   for (const node of assignFamilies(nodes, edges)) {
-    if (isFamilyColor(node.data.familyColor)) colors.set(node.id, node.data.familyColor);
+    if (node.type === 'chat' && isFamilyColor(node.data.familyColor))
+      colors.set(node.id, node.data.familyColor);
   }
+  return colors;
+}
+
+export function edgeFamilyColors(
+  nodes: BoardNode[],
+  edges: Edge[],
+  colors = nodeFamilyColors(nodes, edges),
+) {
   const byEdge = new Map<string, FamilyColor>();
   for (const edge of edges) {
     byEdge.set(

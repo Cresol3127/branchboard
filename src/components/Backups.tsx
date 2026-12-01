@@ -36,20 +36,16 @@ export function Backups({
   };
   return (
     <Modal title="Backups & snapshots" kind="backups" onClose={onClose} className="backups-dialog">
-      <p className="muted">
-        Workspace JSON includes every canvas, projects/folders, favorites, templates, and saved
-        snapshots. Credentials and appearance preferences are never included. Import adds copies and
-        keeps existing work.
-      </p>
+      <p className="muted">Back up every canvas, folder and snapshot. Keys are never included.</p>
       <div className="history-dialog-actions">
         <button onClick={() => attempt(onExport)}>Export workspace backup</button>
         <button onClick={onImport}>Import workspace or board backup</button>
       </div>
-      <h3>Canvas snapshots · {state.snapshots.length} / 30</h3>
+      <h3>
+        Canvas snapshots <span className="count">{state.snapshots.length} of 30</span>
+      </h3>
       <p className="muted">
-        Named copies persist on this browser beyond undo and canvas deletion. Restore opens a new
-        canvas, leaving current work untouched. Browser data clearing can erase snapshots too;
-        download a workspace backup for independent recovery.
+        Saved in this browser. Restoring opens a copy; download a backup to be safe.
       </p>
       <form
         data-dirty={Boolean(name.trim())}

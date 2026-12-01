@@ -1,5 +1,15 @@
 import { argbFromHex, hexFromArgb, themeFromSourceColor } from '@material/material-color-utilities';
 
+/**
+ * Neutral surface tones, tinted with the seed hue. Elevation always reads
+ * page < canvas < cards < floating bars < popups: each step is lighter in dark mode;
+ * in light mode cards are white and floating surfaces rely on elevation shadows.
+ */
+const surfaceTones = {
+  dark: { lowest: 4, surface: 6, low: 9, container: 12, high: 15.5, highest: 19 },
+  light: { lowest: 100, surface: 98, low: 96, container: 100, high: 93, highest: 91 },
+} as const;
+
 export function colorTokens(seed: string, dark: boolean): Record<string, string> {
   const theme = themeFromSourceColor(argbFromHex(seed));
   const scheme = (dark ? theme.schemes.dark : theme.schemes.light).toJSON();
@@ -11,30 +21,49 @@ export function colorTokens(seed: string, dark: boolean): Record<string, string>
     tokens[`--md-sys-color-${key.replace(/[A-Z]/g, (s) => `-${s.toLowerCase()}`)}`] =
       hexFromArgb(value);
   }
-  // Neutral Workspace-like surfaces; accent/foreground pairs still come from the seed.
-  Object.assign(
-    tokens,
-    dark
-      ? {
-          '--md-sys-color-surface': '#131314',
-          '--md-sys-color-surface-container-lowest': '#0e0e0f',
-          '--md-sys-color-surface-container-low': '#1b1b1e',
-          '--md-sys-color-surface-container': '#202124',
-          '--md-sys-color-surface-container-high': '#2b2c2f',
-          '--md-sys-color-surface-container-highest': '#35363a',
-        }
-      : {
-          '--md-sys-color-surface': '#f8fafd',
-          '--md-sys-color-surface-container-lowest': '#ffffff',
-          '--md-sys-color-surface-container-low': '#f1f4f9',
-          '--md-sys-color-surface-container': '#edf2f8',
-          '--md-sys-color-surface-container-high': '#e6ebf2',
-          '--md-sys-color-surface-container-highest': '#dee3eb',
-        },
-  );
+  const tones = dark ? surfaceTones.dark : surfaceTones.light;
+  const neutral = (tone: number) => hexFromArgb(theme.palettes.neutral.tone(tone));
+  Object.assign(tokens, {
+    '--md-sys-color-surface': neutral(tones.surface),
+    '--md-sys-color-background': neutral(tones.surface),
+    '--md-sys-color-surface-container-lowest': neutral(tones.lowest),
+    '--md-sys-color-surface-container-low': neutral(tones.low),
+    '--md-sys-color-surface-container': neutral(tones.container),
+    '--md-sys-color-surface-container-high': neutral(tones.high),
+    '--md-sys-color-surface-container-highest': neutral(tones.highest),
+  });
   for (const [key, palette] of Object.entries(theme.palettes)) {
     for (const tone of [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99, 100])
       tokens[`--md-ref-palette-${key}-${tone}`] = hexFromArgb(palette.tone(tone));
   }
   return tokens;
+}
+
+/** The original sage appearance: the seed scheme with the reference surface and primary tones. */
+export const SAGE_SEED = '#8DB89A';
+export function sageTokens(dark: boolean): Record<string, string> {
+  return {
+    ...colorTokens(SAGE_SEED, dark),
+    ...(dark
+      ? {
+          '--md-sys-color-primary': '#7fd3a0',
+          '--md-sys-color-surface': '#111411',
+          '--md-sys-color-background': '#111411',
+          '--md-sys-color-surface-container-lowest': '#0c0f0c',
+          '--md-sys-color-surface-container-low': '#171a17',
+          '--md-sys-color-surface-container': '#1d211d',
+          '--md-sys-color-surface-container-high': '#242824',
+          '--md-sys-color-surface-container-highest': '#2b302b',
+        }
+      : {
+          '--md-sys-color-primary': '#3d684b',
+          '--md-sys-color-surface': '#f7fbf4',
+          '--md-sys-color-background': '#f7fbf4',
+          '--md-sys-color-surface-container-lowest': '#ffffff',
+          '--md-sys-color-surface-container-low': '#f1f5ee',
+          '--md-sys-color-surface-container': '#ffffff',
+          '--md-sys-color-surface-container-high': '#ebefe8',
+          '--md-sys-color-surface-container-highest': '#e6eae3',
+        }),
+  };
 }

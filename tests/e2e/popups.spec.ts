@@ -44,11 +44,25 @@ test('menus and the launcher share one popup surface', async ({ page }) => {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const launcher = page.getByRole('region', { name: 'Command palette', exact: true });
   expect(await surface(launcher)).toEqual(menuSurface);
-  // The same tone as the header search bar it opens from.
-  const bar = await page
-    .locator('.header-search')
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(menuSurface[0]).toBe(bar);
+  // Popups sit on the highest surface tone, one step above the floating bars.
+  const tones = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    const tone = (role: string) => {
+      probe.style.backgroundColor = `var(--md-sys-color-${role})`;
+      return getComputedStyle(probe).backgroundColor;
+    };
+    const result = {
+      highest: tone('surface-container-highest'),
+      high: tone('surface-container-high'),
+    };
+    probe.remove();
+    return result;
+  });
+  expect(menuSurface[0]).toBe(tones.highest);
+  expect(
+    await page.locator('.header-search').evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe(tones.high);
 });
 
 test('theme changes swipe in with a view transition and finish cleanly', async ({ page }) => {

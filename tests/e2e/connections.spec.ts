@@ -32,7 +32,7 @@ test('automatic connections run centre to centre between card borders with famil
   }, family);
 
   expect(appearance.stroke).toBe(appearance.expectedColor);
-  expect(appearance.width).toBe('3px');
+  expect(appearance.width).toBe('3.5px');
   expect(appearance.opacity).toBe('0.92');
 
   const handles = page.locator('.react-flow__handle');
@@ -107,5 +107,5 @@ test('automatic connections run centre to centre between card borders with famil
     .poll(() =>
       edge.locator('.react-flow__edge-path').evaluate((path) => getComputedStyle(path).strokeWidth),
     )
-    .toBe('3.75px');
+    .toBe('4.75px');
 });

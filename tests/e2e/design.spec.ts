@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { openNavigation } from './helpers';
 
 const overlaps = async (a: Locator, b: Locator) => {
   const x = (await a.boundingBox())!,
@@ -16,7 +17,7 @@ test('composer resizes wrapped drafts without editing them or moving the graph',
   await expect(page.getByRole('button', { name: 'Reset zoom', exact: true })).not.toHaveText(
     '100%',
   );
-  const draft = 'What should we verify before the release?';
+  const draft = 'What should we verify before the release, and which branch should we keep?';
   const input = page.getByRole('textbox', { name: 'Message', exact: true });
   await input.fill(draft);
   const before = await page.locator('.react-flow__viewport').getAttribute('style');
@@ -71,11 +72,13 @@ for (const width of [1440, 390]) {
     expect(await overlaps(controls, composer)).toBe(false);
     if (width === 1440)
       await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'New board', exact: true })).toHaveCSS(
-      'width',
-      '44px',
-    );
-    await expect(page.locator('.brand-mark')).toHaveCSS('width', '28px');
+    if (width === 1440) {
+      await expect(page.getByRole('button', { name: 'New board', exact: true })).toHaveCSS(
+        'width',
+        '44px',
+      );
+      await expect(page.locator('.brand-mark')).toHaveCSS('width', '28px');
+    } else await expect(page.locator('.sidebar-shell')).toHaveAttribute('data-drawer', 'closed');
     await expect.poll(viewport).toBe(before);
   });
 
@@ -85,11 +88,12 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Models', exact: true }).click();
     const settings = page.getByRole('region', { name: 'Models', exact: true });
     await expect(settings.getByRole('heading', { name: 'Models', exact: true })).toHaveCSS(
       'font-size',
-      '24px',
+      '22px',
     );
     await expect(
       settings.getByRole('button', { name: 'Save settings', exact: true }),
@@ -104,6 +108,7 @@ for (const width of [1440, 390]) {
     ).toBeInViewport();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await openNavigation(page);
     await page.getByRole('button', { name: 'Tips & shortcuts', exact: true }).click();
     const help = page.getByRole('region', { name: 'Help', exact: true });
     await expect(help.getByRole('heading', { level: 3 })).toHaveCount(8);
@@ -113,7 +118,7 @@ for (const width of [1440, 390]) {
     );
     await expect(help.getByRole('heading', { name: 'Connect a model' })).toHaveCSS(
       'font-size',
-      '18px',
+      '16px',
     );
     await help.getByRole('tab', { name: 'Keyboard shortcuts', exact: true }).click();
     await help.getByRole('textbox', { name: 'Search shortcuts', exact: true }).fill('paste');
@@ -123,6 +128,12 @@ for (const width of [1440, 390]) {
     await expect(help.getByRole('tab', { name: 'Getting started', exact: true })).toBeFocused();
     await expect(help.getByRole('tabpanel')).toContainText('Branch instead of scrolling');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Tips & shortcuts', exact: true })).toBeFocused();
+    // Phones return focus to the navigation button; the drawer holding the opener is closed.
+    await expect(
+      page.getByRole('button', {
+        name: width === 390 ? 'Open navigation' : 'Tips & shortcuts',
+        exact: true,
+      }),
+    ).toBeFocused();
   });
 }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { command } from './helpers';
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`sidebar collapse is accessible and persists at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 960 });
     await page.goto('/');
@@ -44,6 +44,41 @@ for (const width of [1440, 390]) {
     );
   });
 }
+
+test('phones open navigation as a modal drawer that closes on Escape and on choosing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const sidebar = page.locator('#workspace-sidebar');
+  const shell = page.locator('.sidebar-shell');
+  const canvas = page.getByRole('region', { name: 'Infinite canvas' });
+  const canvasWidth = (await canvas.boundingBox())!.width;
+  await expect(shell).toHaveAttribute('data-drawer', 'closed');
+  await expect(sidebar).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Collapse sidebar', exact: true })).toBeHidden();
+  // The canvas title has room for the full name without a rail.
+  const title = page.getByRole('textbox', { name: 'Canvas name', exact: true });
+  expect((await title.boundingBox())!.x).toBeLessThan(80);
+  const open = page.getByRole('button', { name: 'Open navigation', exact: true });
+  await open.click();
+  await expect(shell).toHaveAttribute('data-drawer', 'open');
+  await expect(page.getByRole('dialog', { name: 'Projects and boards' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(sidebar.getByText('Projects & folders', { exact: true })).toBeVisible();
+  expect((await canvas.boundingBox())!.width).toBe(canvasWidth);
+  await page.keyboard.press('Escape');
+  await expect(shell).toHaveAttribute('data-drawer', 'closed');
+  await expect(open).toBeFocused();
+  await open.click();
+  await page.locator('.drawer-scrim').click({ position: { x: 370, y: 400 } });
+  await expect(shell).toHaveAttribute('data-drawer', 'closed');
+  await open.click();
+  await sidebar.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(shell).toHaveAttribute('data-drawer', 'closed');
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test('sidebar animates to a usable icon rail and reverses interrupted motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });

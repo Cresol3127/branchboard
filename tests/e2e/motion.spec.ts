@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openNavigation } from './helpers';
 import { providerDefinitions, providerIds } from '../../src/providers';
 
 test.beforeEach(async ({ page }) => {
@@ -32,6 +33,7 @@ for (const width of [1440, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 960 });
     await page.goto('/');
+    await openNavigation(page);
     const opener = page.getByRole('button', { name: 'Models', exact: true });
     await opener.focus();
     const enter = await opener.evaluate((button) => {
@@ -94,7 +96,10 @@ for (const width of [1440, 390]) {
       });
     expect(exit).toMatchObject({ inert: true, hidden: 'true', role: null, hit: false });
     expect(exit.count).toBeGreaterThan(0);
-    await expect(opener).toBeFocused();
+    // On phones the opener lives in the closed drawer, so focus returns to its button.
+    await expect(
+      width === 390 ? page.getByRole('button', { name: 'Open navigation', exact: true }) : opener,
+    ).toBeFocused();
     await expect(page.locator('.workspace-panel-content')).toHaveCount(0);
     await expect(page.locator('.workspace-main')).not.toHaveAttribute('inert');
   });

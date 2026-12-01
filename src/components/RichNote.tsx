@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Bold, Code, Heading2, Italic, List, ListChecks, Quote } from 'lucide-react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -91,43 +92,43 @@ export function RichNote({ id, note }: { id: string; note: string }) {
         {[
           {
             label: 'Bold',
-            text: 'B',
+            icon: Bold,
             active: editor.isActive('bold'),
             run: () => editor.chain().focus().toggleBold().run(),
           },
           {
             label: 'Italic',
-            text: 'I',
+            icon: Italic,
             active: editor.isActive('italic'),
             run: () => editor.chain().focus().toggleItalic().run(),
           },
           {
             label: 'Heading',
-            text: 'H',
+            icon: Heading2,
             active: editor.isActive('heading'),
             run: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
           },
           {
             label: 'Bulleted list',
-            text: 'List',
+            icon: List,
             active: editor.isActive('bulletList'),
             run: () => editor.chain().focus().toggleBulletList().run(),
           },
           {
             label: 'Add checklist item',
-            text: 'Task',
+            icon: ListChecks,
             active: editor.isActive('taskList'),
             run: () => editor.chain().focus().toggleTaskList().run(),
           },
           {
             label: 'Inline code',
-            text: 'Code',
+            icon: Code,
             active: editor.isActive('code'),
             run: () => editor.chain().focus().toggleCode().run(),
           },
           {
             label: 'Block quote',
-            text: 'Quote',
+            icon: Quote,
             active: editor.isActive('blockquote'),
             run: () => editor.chain().focus().toggleBlockquote().run(),
           },
@@ -135,21 +136,21 @@ export function RichNote({ id, note }: { id: string; note: string }) {
           <button
             key={action.label}
             aria-label={action.label}
+            title={action.label}
             aria-pressed={action.active}
             disabled={busy || !!issue}
             onMouseDown={(e) => e.preventDefault()}
             onClick={action.run}
           >
-            {action.text}
+            <action.icon size={16} aria-hidden />
           </button>
         ))}
       </div>
-      <p className="rich-note-hint" role={issue ? 'status' : undefined}>
-        {issue ||
-          (busy
-            ? 'Editing pauses during generation.'
-            : 'Saved as Markdown; use Edit for exact source. Rich edits normalize formatting.')}
-      </p>
+      {(issue || busy) && (
+        <p className="rich-note-hint" role={issue ? 'status' : undefined}>
+          {issue || 'Editing pauses during generation.'}
+        </p>
+      )}
       <EditorContent className="nodrag nopan" editor={editor} />
     </>
   );
