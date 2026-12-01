@@ -8,7 +8,7 @@ import {
   draftKey,
   isUsedConversation,
 } from '../composer';
-import { contextFor, estimateTokens } from '../graph';
+import { contextCardCount, contextFor, estimateTokens } from '../graph';
 import { useContentBoard, useStore } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { nodeLabel } from '../nodeLabel';
@@ -68,6 +68,16 @@ export function MessageBar({
     return estimateTokens(messages);
   }, [board, node, limit, draft]);
   const overBudget = Boolean(limit && tokens > limit);
+  // What the next question will see: cards with content that feed the destination.
+  const seen = useMemo(
+    () =>
+      contextCardCount(
+        merging ? target.nodes.map((n) => n.id) : node ? [node.id] : [],
+        board.nodes,
+        board.edges,
+      ),
+    [board, node, merging, target],
+  );
   const input = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -168,6 +178,14 @@ export function MessageBar({
               }
             />
           )}
+          {!ambiguous && (
+            <span
+              className="composer-context"
+              title="Cards whose messages and notes are sent with your question, including cards that feed it from elsewhere on the canvas"
+            >
+              {seen === 0 ? 'No earlier context' : `Sees ${seen} ${seen === 1 ? 'card' : 'cards'}`}
+            </span>
+          )}
           {activeCount > 0 && <span className="composer-active">{activeCount} generating</span>}
         </div>
         <form
@@ -218,6 +236,7 @@ export function MessageBar({
             <IconButton
               key="send"
               label="Send message"
+              title="Send message (Enter). Shift+Enter adds a line."
               type="submit"
               disabled={ambiguous || !draft.trim() || overBudget || unanswered}
             >
@@ -228,7 +247,7 @@ export function MessageBar({
         <span
           id="composer-status"
           className={
-            ambiguous || overBudget || streaming || unanswered || branching || merging
+            ambiguous || overBudget || streaming || unanswered || !provider?.configured
               ? 'composer-status-visible'
               : 'sr-only'
           }

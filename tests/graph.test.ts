@@ -207,3 +207,28 @@ describe('card position labels', () => {
     expect(cardPosition('m', nodes, edges)).toEqual({ depth: 3, parents: 2 });
   });
 });
+
+describe('context card count', () => {
+  const chat = (id: string, messages = 1) =>
+    ({ id, type: 'chat', data: { messages: Array(messages).fill({}), note: '' } }) as never;
+  const note = (id: string, text: string) =>
+    ({ id, type: 'note', data: { messages: [], note: text } }) as never;
+  const edge = (source: string, target: string) => ({ id: `${source}-${target}`, source, target });
+
+  it('counts cards with content that feed the starting cards, far away included', async () => {
+    const { contextCardCount } = await import('../src/graph');
+    const nodes = [
+      note('far', 'background'),
+      note('empty', ' '),
+      chat('a'),
+      chat('b'),
+      chat('c', 0),
+    ];
+    const edges = [edge('far', 'b'), edge('empty', 'b'), edge('a', 'b'), edge('b', 'c')];
+    expect(contextCardCount([], nodes, edges)).toBe(0);
+    expect(contextCardCount(['b'], nodes, edges)).toBe(3); // b, a and the far note
+    expect(contextCardCount(['c'], nodes, edges)).toBe(3); // c is empty and does not count
+    expect(contextCardCount(['a', 'b'], nodes, edges)).toBe(3); // shared ancestors count once
+    expect(contextCardCount(['missing'], nodes, edges)).toBe(0);
+  });
+});
