@@ -73,6 +73,8 @@ import { edgeTypes } from './components/CenterEdge';
 import { composerTarget } from './composer';
 import { useModelDiscovery } from './components/useModelDiscovery';
 import { Help, ModelsPanel, SettingsPanel } from './components/Settings';
+import { Tour } from './components/Tour';
+import { markTourSeen, tourSeen } from './tour';
 import { useCanvasLayout } from './components/useCanvasLayout';
 import { useHeaderSearchLayout } from './components/useHeaderSearchLayout';
 import { IconButton, Menu, Modal } from './components/ui';
@@ -208,6 +210,12 @@ function Workspace() {
   // Phones use a modal navigation drawer instead of a rail; it always starts closed.
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 700px)').matches);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // First launch shows the spotlight tour; it can be replayed from Help or search.
+  const [tourOpen, setTourOpen] = useState(() => !tourSeen());
+  const closeTour = () => {
+    markTourSeen();
+    setTourOpen(false);
+  };
   useEffect(() => {
     const media = window.matchMedia('(max-width: 700px)');
     const sync = () => {
@@ -233,9 +241,11 @@ function Workspace() {
       document.querySelector<HTMLElement>('.drawer-toggle:not([inert] *)')?.focus();
     };
     window.addEventListener('keydown', close, true);
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>('#workspace-sidebar .board-link.active')?.focus(),
-    );
+    // The tour opens the drawer to show it; keep focus on the tour card then.
+    requestAnimationFrame(() => {
+      if (document.querySelector('.tour')) return;
+      document.querySelector<HTMLElement>('#workspace-sidebar .board-link.active')?.focus();
+    });
     return () => window.removeEventListener('keydown', close, true);
   }, [drawerOpen]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -769,6 +779,7 @@ function Workspace() {
     { label: 'Models', run: openModels },
     { label: 'Settings', run: openSettings },
     { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => setHelp(true)) },
+    { label: 'Take the tour', run: () => setTourOpen(true) },
     { label: 'Export board backup (JSON)', run: exportJSON },
     {
       label: 'Backups & snapshots',
@@ -1583,7 +1594,29 @@ function Workspace() {
           />
         )}
       </Presence>
-      <Presence>{help && <Help onClose={() => setHelp(false)} />}</Presence>
+      <Presence>
+        {help && (
+          <Help
+            onClose={() => setHelp(false)}
+            onTour={() => {
+              setHelp(false);
+              setTourOpen(true);
+            }}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {tourOpen && (
+          <Tour
+            hasProvider={state.providers.some((p) => p.configured)}
+            onArea={(area) => {
+              if (phone) setDrawerOpen(area === 'sidebar');
+            }}
+            onConnect={openModels}
+            onClose={closeTour}
+          />
+        )}
+      </Presence>
       <Presence>
         {launcher && (
           <Launcher

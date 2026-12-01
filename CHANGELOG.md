@@ -6,6 +6,11 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- First-run tour. The first launch dims the screen and walks through the sidebar, search,
+  canvas, board tools, message bar, view controls, Models and Tips & shortcuts, one
+  highlighted area at a time. With no model connected, the Models step offers "Connect a
+  model": the dimming lifts, the Models panel opens, and the tour resumes on its own once a
+  key is saved. Replay it from Tips & shortcuts or with "Take the tour" in search.
 - "Living branches" design pass. Surfaces are tinted with the sage seed instead of neutral
   grey-blue, and elevation always reads page < canvas < cards < floating bars < popups. Every
   built-in palette derives the same five steps from its own colours; custom palettes saved

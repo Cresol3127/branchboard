@@ -435,7 +435,7 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
   );
 }
 
-export function Help({ onClose }: { onClose: () => void }) {
+export function Help({ onClose, onTour }: { onClose: () => void; onTour?: () => void }) {
   const [tab, setTab] = useState<'start' | 'shortcuts'>('start');
   const [query, setQuery] = useState('');
   const groups = [
@@ -518,6 +518,14 @@ export function Help({ onClose }: { onClose: () => void }) {
       >
         {tab === 'start' ? (
           <div className="help-guide">
+            {onTour && (
+              <div className="help-tour">
+                <p>New here? See where everything is in under a minute.</p>
+                <button type="button" className="primary" onClick={onTour}>
+                  Take the tour
+                </button>
+              </div>
+            )}
             <section>
               <span>01</span>
               <h3>Connect a model</h3>

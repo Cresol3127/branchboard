@@ -7,6 +7,16 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Existing specs start past the first-run tour; tour.spec.ts clears this.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:3000',
+          localStorage: [{ name: 'branchboard.tour', value: 'done' }],
+        },
+      ],
+    },
   },
   projects: [
     {
