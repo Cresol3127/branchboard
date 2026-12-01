@@ -13,6 +13,7 @@ import './tour.css';
 import './auth.css';
 import './design.css';
 import App from './App';
+import { AppErrorBoundary } from './components/ErrorPages';
 import { applyAppearance } from './appearance';
 import { installMotionTokens } from './motion';
 
@@ -26,6 +27,8 @@ try {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>,
 );

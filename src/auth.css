@@ -185,3 +185,402 @@
 .account-menu .danger {
   color: var(--md-sys-color-error);
 }
+
+/* ---- Sign-in page: layout, segmented choice, fields and buttons ----------------------- */
+.auth-card {
+  width: min(100%, 440px);
+}
+.auth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-top .auth-brand {
+  margin-bottom: 0;
+}
+.auth-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 40px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.auth-segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--motion-effects-default) var(--ease-effects-default);
+}
+.auth-segmented button + button {
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+}
+.auth-segmented button[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.auth-segmented button:hover:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.auth-actions {
+  margin-top: 0;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+}
+.auth-form {
+  display: grid;
+  gap: 12px;
+}
+.auth-field {
+  display: grid;
+  gap: 6px;
+}
+.auth-field label,
+.account-confirm label {
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+.auth-field input,
+.account-confirm input {
+  min-height: 48px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 0;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-large);
+}
+.auth-primary,
+.auth-tonal,
+.auth-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-effects-default) var(--ease-effects-default),
+    opacity var(--motion-effects-default) var(--ease-effects-default);
+}
+.auth-primary {
+  background: var(--primary);
+  color: var(--md-sys-color-on-primary);
+}
+.auth-tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.auth-danger {
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.auth-primary:hover:not(:disabled),
+.auth-tonal:hover:not(:disabled),
+.auth-danger:hover:not(:disabled) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+}
+.auth-primary:disabled,
+.auth-tonal:disabled,
+.auth-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.auth-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+.auth-text-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.auth-text-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.auth-forgot {
+  justify-self: center;
+}
+.auth-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.auth-error {
+  display: grid;
+  gap: 4px;
+}
+.auth-error .auth-text-button {
+  justify-self: start;
+  margin-left: -12px;
+  color: inherit;
+}
+.auth-notice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-field);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+.auth-sent {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.auth-sent-icon {
+  color: var(--primary);
+}
+.auth-guest {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  text-align: center;
+}
+.auth-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.auth-footer details {
+  flex: 1 1 100%;
+}
+.auth-footer summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 500;
+}
+.auth-footer details p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+.auth-footer a {
+  color: var(--primary);
+}
+
+/* ---- Error pages ---------------------------------------------------------------------- */
+.error-code {
+  margin: 8px 0 -8px;
+  font-size: var(--type-display);
+  font-weight: 600;
+  color: var(--primary);
+  line-height: 1;
+}
+.error-card .auth-primary {
+  justify-self: start;
+}
+.error-details summary {
+  cursor: pointer;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.error-details pre {
+  max-height: 160px;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: var(--type-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- Header: guest call to action -------------------------------------------------------- */
+.sync-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sync-cta:hover {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0);
+}
+/* Below 1024px the label would squeeze the canvas title: keep the icon (named by aria-label). */
+@media (max-width: 1024px) {
+  .sync-cta span {
+    display: none;
+  }
+  .sync-cta {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+.account-avatar[data-guest='true'] {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+
+/* ---- Account panel ------------------------------------------------------------------------ */
+.account-body {
+  display: grid;
+  gap: 24px;
+}
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.account-avatar-xl {
+  width: 56px;
+  height: 56px;
+  font-size: var(--type-title);
+}
+.account-profile h2 {
+  margin: 0;
+  font-size: var(--type-large);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.account-profile p {
+  margin: 2px 0 0;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.account-section {
+  display: grid;
+  gap: 8px;
+}
+.account-section h3 {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.account-hint {
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.account-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.account-row-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--elevation-card);
+  color: var(--text);
+}
+.account-row-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.account-row-text strong {
+  font-size: var(--type-body);
+  font-weight: 500;
+  color: var(--text);
+}
+.account-row-text span {
+  overflow-wrap: anywhere;
+}
+.account-row > .auth-tonal,
+.account-row > .auth-text-button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+}
+.account-loading {
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+.account-message {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.account-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-field);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.account-danger {
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-error) 40%, transparent);
+  border-radius: var(--radius-card);
+}
+.account-danger h3 {
+  color: var(--md-sys-color-error);
+}
+.account-danger > .auth-danger {
+  justify-self: start;
+}

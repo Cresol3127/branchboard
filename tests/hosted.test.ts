@@ -15,8 +15,17 @@ import type { ProviderId } from '../src/providers';
 
 const SUPABASE = 'https://testref.supabase.co';
 const ISSUER = `${SUPABASE}/auth/v1`;
-const ALICE = { id: '11111111-1111-4111-8111-111111111111', email: 'alice@example.com' };
-const BOB = { id: '22222222-2222-4222-8222-222222222222', email: 'bob@example.com' };
+const ALICE = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'alice@example.com',
+  anonymous: false,
+};
+const BOB = {
+  id: '22222222-2222-4222-8222-222222222222',
+  email: 'bob@example.com',
+  anonymous: false,
+};
+const GUEST = { id: '33333333-3333-4333-8333-333333333333', email: '', anonymous: true };
 
 let privateKey: CryptoKey;
 let jwks: ReturnType<typeof createLocalJWKSet>;
@@ -33,7 +42,11 @@ async function token(
   user: { id: string; email: string },
   overrides: { iss?: string; aud?: string; exp?: number; role?: string; key?: CryptoKey } = {},
 ) {
-  return new SignJWT({ email: user.email, role: overrides.role ?? 'authenticated' })
+  return new SignJWT({
+    ...(user.email ? { email: user.email } : {}),
+    role: overrides.role ?? 'authenticated',
+    is_anonymous: (user as { anonymous?: boolean }).anonymous === true,
+  })
     .setProtectedHeader({ alg: 'ES256', kid: 'test' })
     .setSubject(user.id)
     .setIssuer(overrides.iss ?? ISSUER)
@@ -55,7 +68,12 @@ function fakeServices(cipherKey = randomBytes(32).toString('base64')) {
     Map<ProviderId, Omit<ProviderConfig, 'apiKey'> & { secret: string }>
   >();
   const leases = new Map<string, { kind: string }[]>();
+  const deleted: string[] = [];
   const services: HostedServices = {
+    async deleteUser(userId) {
+      deleted.push(userId);
+      rows.delete(userId);
+    },
     verify: supabaseVerifier(SUPABASE, jwks),
     credentials: (user: AuthUser) => ({
       async load() {
@@ -96,7 +114,7 @@ function fakeServices(cipherKey = randomBytes(32).toString('base64')) {
       } satisfies Lease;
     },
   };
-  return { services, rows, leases, cipher };
+  return { services, rows, leases, cipher, deleted };
 }
 
 const servers: Server[] = [];
@@ -156,6 +174,11 @@ describe('Supabase token verification', () => {
     ).rejects.toThrow();
     await expect(verify(await token(ALICE, { role: 'anon' }))).rejects.toThrow();
     await expect(verify('not-a-jwt')).rejects.toThrow();
+  });
+
+  it('accepts guests (anonymous sign-in) and marks them', async () => {
+    const verify = supabaseVerifier(SUPABASE, jwks);
+    await expect(verify(await token(GUEST))).resolves.toEqual(GUEST);
   });
 
   it('reads only well-formed Bearer headers', () => {
@@ -475,12 +498,57 @@ describe('hosted API', () => {
   });
 });
 
+describe('account deletion', () => {
+  it('deletes only the signed-in caller, guests included, and needs a session', async () => {
+    const { services, rows, deleted } = fakeServices();
+    const url = await listen(
+      createServer(createApp({ hosted: { ...services, checkEndpoint: async () => {} } })),
+    );
+    expect((await call(`${url}/api/account`, undefined, undefined, 'DELETE')).status).toBe(401);
+    const alice = await token(ALICE);
+    const bob = await token(BOB);
+    await call(`${url}/api/config`, alice, { provider: 'openai', apiKey: 'sk-a' });
+    await call(`${url}/api/config`, bob, { provider: 'openai', apiKey: 'sk-b' });
+    const response = await call(`${url}/api/account`, alice, undefined, 'DELETE');
+    expect(response.status).toBe(200);
+    expect(deleted).toEqual([ALICE.id]);
+    expect([...rows.keys()]).toEqual([BOB.id]);
+    expect((await call(`${url}/api/account`, await token(GUEST), undefined, 'DELETE')).status).toBe(
+      200,
+    );
+    expect(deleted).toEqual([ALICE.id, GUEST.id]);
+    const session = await (await call(`${url}/api/session`, await token(GUEST))).json();
+    expect(session.user).toMatchObject({ id: GUEST.id, anonymous: true });
+  });
+
+  it('answers 503 when no secret key is configured, and 404 in local mode', async () => {
+    const { services } = fakeServices();
+    const { deleteUser: _omit, ...withoutAdmin } = services;
+    const hosted = await listen(
+      createServer(createApp({ hosted: { ...withoutAdmin, checkEndpoint: async () => {} } })),
+    );
+    expect(
+      (await call(`${hosted}/api/account`, await token(ALICE), undefined, 'DELETE')).status,
+    ).toBe(503);
+    const local = await listen(createServer(createApp()));
+    expect((await call(`${local}/api/account`, undefined, undefined, 'DELETE')).status).toBe(404);
+  });
+});
+
 describe('server configuration', () => {
   it('defaults to local mode and refuses incomplete hosted settings', () => {
     expect(serverMode({})).toBe('local');
     expect(() => serverMode({ BRANCHBOARD_MODE: 'cloud' })).toThrow();
     expect(appOptions({}).hosted).toBeUndefined();
     expect(() => appOptions({ BRANCHBOARD_MODE: 'hosted' })).toThrow('Hosted mode needs');
+    expect(() =>
+      hostedEnv({
+        SUPABASE_URL: SUPABASE,
+        SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x',
+        BRANCHBOARD_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+        SUPABASE_SECRET_KEY: 'eyJ-legacy-service-role',
+      }),
+    ).toThrow('sb_secret_');
     expect(() =>
       hostedEnv({
         SUPABASE_URL: 'http://evil.example',

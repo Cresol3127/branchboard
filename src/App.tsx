@@ -92,11 +92,13 @@ import { ConversationImport } from './components/ConversationImport';
 import { WorkspaceLibrary } from './components/WorkspaceLibrary';
 import { folderPath, folderSubtree } from './organization';
 import { apiFetch } from './api';
-import { initAuth, useAuth } from './auth';
+import { initAuth, useAuth, useIsGuest } from './auth';
+import { AccountPanel, useAccountPanel } from './components/AccountPanel';
+import { CrashTestHook, NotFound } from './components/ErrorPages';
 import { AccountMenu } from './components/AccountMenu';
 import { AuthSplash, SignIn } from './components/SignIn';
 import { hostedMode } from './hostedMode';
-import { startSync, stopSync, useSync } from './sync';
+import { decideMerge, startGuest, startSync, stopSync, useSync } from './sync';
 
 const nodeTypes = { chat: CanvasNode, note: CanvasNode, group: CanvasNode };
 type Theme = 'light' | 'dark' | 'system';
@@ -666,7 +668,11 @@ function Workspace() {
       })
       .catch((error) => {
         if (!controller.signal.aborted)
-          useStore.setState({ toast: `Local AI server unavailable: ${error.message}` });
+          useStore.setState({
+            toast: hostedMode
+              ? "Can't reach BranchBoard's server. Check your connection and reload."
+              : `Local AI server unavailable: ${error.message}`,
+          });
       });
     return () => controller.abort();
   }, []);
@@ -1702,19 +1708,64 @@ function WorkspaceRoot() {
 }
 
 /** Hosted mode: sign in, load the account's canvases, then open the workspace. */
+/** Paths the app answers; the server sends every path here, so others get the 404 page. */
+const knownPaths = new Set(['/', '/index.html']);
+function usePath() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const update = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', update);
+    return () => window.removeEventListener('popstate', update);
+  }, []);
+  const navigate = useCallback((to: string) => {
+    window.history.replaceState(null, '', to);
+    setPath(to);
+  }, []);
+  return [path, navigate] as const;
+}
+
+/** Hosted mode: sign in (or continue as a guest), load the account's canvases, then open. */
 function HostedApp() {
   const status = useAuth((s) => s.status);
   const userId = useAuth((s) => s.session?.user.id);
+  const guest = useIsGuest();
+  const signInOpen = useAuth((s) => s.signInOpen);
+  const accountOpen = useAccountPanel((s) => s.open);
   const sync = useSync();
+  const [path] = usePath();
   const [attempt, setAttempt] = useState(0);
   useEffect(initAuth, []);
   useEffect(() => {
     if (status !== 'signedIn' || !userId) return;
+    if (guest) {
+      startGuest(userId);
+      return;
+    }
     void startSync(userId).catch(() => {});
     return stopSync;
-  }, [status, userId, attempt]);
+  }, [status, userId, guest, attempt]);
+  if (!knownPaths.has(path)) return <NotFound />;
   if (status === 'loading') return <AuthSplash message="Checking your session…" />;
-  if (status !== 'signedIn') return <SignIn />;
+  if (status !== 'signedIn' || signInOpen) return <SignIn />;
+  if (sync.merge)
+    return (
+      <AuthSplash
+        message={`You signed in to your account. Add the ${sync.merge.count === 1 ? 'canvas' : `${sync.merge.count} canvases`} from this device to it?`}
+      >
+        <div className="auth-row">
+          <button type="button" className="auth-primary" onClick={() => decideMerge(true)}>
+            Add to my account
+          </button>
+          <button type="button" className="auth-text-button" onClick={() => decideMerge(false)}>
+            Leave them
+          </button>
+        </div>
+        <p className="auth-note">
+          Canvases you leave stay set aside on this device. API keys saved as a guest are not moved;
+          add them again under Models.
+        </p>
+      </AuthSplash>
+    );
   if (!sync.ready) {
     const failed = sync.status === 'error' || sync.status === 'offline';
     return (
@@ -1725,9 +1776,24 @@ function HostedApp() {
       />
     );
   }
-  return <WorkspaceRoot />;
+  return (
+    <>
+      <WorkspaceRoot />
+      <Presence>{accountOpen && <AccountPanel />}</Presence>
+    </>
+  );
+}
+
+function LocalApp() {
+  const [path] = usePath();
+  return knownPaths.has(path) ? <WorkspaceRoot /> : <NotFound />;
 }
 
 export default function App() {
-  return hostedMode ? <HostedApp /> : <WorkspaceRoot />;
+  return (
+    <>
+      <CrashTestHook />
+      {hostedMode ? <HostedApp /> : <LocalApp />}
+    </>
+  );
 }

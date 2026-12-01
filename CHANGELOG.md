@@ -6,6 +6,13 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- A complete sign-in page: Google or GitHub, with plain-language errors.
+- Use BranchBoard without an account: "Continue without an account" starts a guest session.
+  Guests keep canvases on their device and can save keys; "Sign in to sync" upgrades the same
+  guest to a full account (keys kept, canvases uploaded). Idle guests are removed after 30 days.
+- Account panel (avatar → Account): profile, linked sign-in methods (link Google or GitHub), export your data, sign out everywhere, and delete your account.
+- Fallback pages: a 404 page for unknown links, a recovery page instead of a blank screen if the
+  app crashes (with a download of this device's canvases), and a static server-error page.
 - Hosted mode: BranchBoard can run on Vercel with Supabase accounts. Sign in with Google or
   GitHub (more OAuth providers are one line in `src/auth.ts`); signed-out visitors see only
   the sign-in screen. The header shows an account menu with your email, sync status and

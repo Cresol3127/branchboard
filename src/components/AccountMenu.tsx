@@ -1,6 +1,7 @@
-import { CloudOff, LogOut, RefreshCw } from 'lucide-react';
+import { CloudOff, CloudUpload, LogOut, RefreshCw, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { signOut, useAuth } from '../auth';
+import { signOut, useAuth, useIsGuest } from '../auth';
+import { openAccountPanel } from './AccountPanel';
 import { motion } from '../motion';
 import {
   clearLocalWorkspace,
@@ -25,12 +26,14 @@ const statusText: Record<SyncStatus, string> = {
 /** Header avatar with the signed-in email, sync status and Sign out (hosted mode only). */
 export function AccountMenu() {
   const email = useAuth((s) => s.session?.user.email ?? '');
+  const guest = useIsGuest();
   const sync = useSync();
   const button = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const initial = (email.trim()[0] || '?').toUpperCase();
+  const initial = guest ? 'G' : (email.trim()[0] || '?').toUpperCase();
+  const label = guest ? 'Guest' : email;
   const open = () => {
     const box = button.current!.getBoundingClientRect();
     setWarning(false);
@@ -55,20 +58,32 @@ export function AccountMenu() {
   };
   return (
     <>
+      {guest && (
+        <button
+          type="button"
+          className="sync-cta"
+          aria-label="Sign in to sync"
+          title="Sign in to sync"
+          onClick={() => useAuth.setState({ signInOpen: true })}
+        >
+          <CloudUpload size={18} aria-hidden="true" />
+          <span>Sign in to sync</span>
+        </button>
+      )}
       <button
         ref={button}
         type="button"
         className="icon-button account-button"
-        aria-label={email ? `Account: ${email}` : 'Account'}
-        title={email || 'Account'}
+        aria-label={guest ? 'Account: guest' : email ? `Account: ${email}` : 'Account'}
+        title={label || 'Account'}
         aria-haspopup="menu"
         aria-expanded={Boolean(menu)}
         onClick={() => (menu ? setMenu(null) : open())}
       >
-        <span className="account-avatar" aria-hidden="true">
-          {initial}
+        <span className="account-avatar" data-guest={guest} aria-hidden="true">
+          {guest ? <UserRound size={18} /> : initial}
         </span>
-        {(sync.status === 'offline' || sync.status === 'error') && (
+        {!guest && (sync.status === 'offline' || sync.status === 'error') && (
           <span className="account-badge" aria-hidden="true" />
         )}
       </button>
@@ -82,17 +97,45 @@ export function AccountMenu() {
             onClose={() => setMenu(null)}
           >
             <div className="account-summary">
-              <span className="account-avatar account-avatar-large" aria-hidden="true">
-                {initial}
+              <span
+                className="account-avatar account-avatar-large"
+                data-guest={guest}
+                aria-hidden="true"
+              >
+                {guest ? <UserRound size={20} /> : initial}
               </span>
               <span className="account-identity">
-                <span className="account-email">{email || 'Signed in'}</span>
+                <span className="account-email">{guest ? 'Guest' : email || 'Signed in'}</span>
                 <span className="account-sync" role="status">
-                  {sync.message && sync.status !== 'saved' ? sync.message : statusText[sync.status]}
+                  {guest
+                    ? 'Canvases stay on this device'
+                    : sync.message && sync.status !== 'saved'
+                      ? sync.message
+                      : statusText[sync.status]}
                 </span>
               </span>
             </div>
-            {(sync.status === 'offline' || sync.status === 'error') && (
+            {guest && (
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null);
+                  useAuth.setState({ signInOpen: true });
+                }}
+              >
+                <CloudUpload size={18} /> Sign in to sync
+              </button>
+            )}
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                openAccountPanel();
+              }}
+            >
+              <UserRound size={18} /> Account
+            </button>
+            {!guest && (sync.status === 'offline' || sync.status === 'error') && (
               <button role="menuitem" onClick={() => void syncNow().catch(() => {})}>
                 <RefreshCw size={18} /> Sync now
               </button>
@@ -103,15 +146,17 @@ export function AccountMenu() {
                 Some changes have not reached the server. Signing out removes them from this device.
               </p>
             )}
-            <button
-              role="menuitem"
-              className={warning ? 'danger' : undefined}
-              disabled={busy}
-              onClick={() => void leave(warning)}
-            >
-              <LogOut size={18} />{' '}
-              {warning ? 'Sign out anyway' : busy ? 'Signing out…' : 'Sign out'}
-            </button>
+            {!guest && (
+              <button
+                role="menuitem"
+                className={warning ? 'danger' : undefined}
+                disabled={busy}
+                onClick={() => void leave(warning)}
+              >
+                <LogOut size={18} />{' '}
+                {warning ? 'Sign out anyway' : busy ? 'Signing out…' : 'Sign out'}
+              </button>
+            )}
           </Menu>
         )}
       </Presence>

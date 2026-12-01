@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BranchBoard is unavailable</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f8f4;
+        --card: #ffffff;
+        --text: #1a1c19;
+        --muted: #5b6159;
+        --line: #d7ddd4;
+        --brand: #cde9d4;
+        --on-brand: #0d2014;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121411;
+          --card: #1b1e1a;
+          --text: #e2e3dd;
+          --muted: #a8ada5;
+          --line: #3a3f39;
+          --brand: #2f4d38;
+          --on-brand: #cde9d4;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(100%, 400px);
+        padding: 32px 28px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: var(--card);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 24px;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: var(--brand);
+        color: var(--on-brand);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 500;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      a {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        padding: 0 24px;
+        border-radius: 9999px;
+        background: var(--text);
+        color: var(--bg);
+        text-decoration: none;
+        font-weight: 500;
+      }
+      small {
+        display: block;
+        margin-top: 20px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="6" x2="6" y1="3" y2="15" />
+            <circle cx="18" cy="6" r="3" />
+            <circle cx="6" cy="18" r="3" />
+            <path d="M18 9a9 9 0 0 1-9 9" />
+          </svg>
+        </span>
+        branchboard
+      </div>
+      <h1>BranchBoard is briefly unavailable</h1>
+      <p>
+        The server had a problem with this request. Your canvases are saved in your browser and in
+        your account. Try again in a moment.
+      </p>
+      <a href="/">Try again</a>
+      <small>Error code ::vercel:ERROR_CODE::<br />Request ID ::vercel:REQUEST_ID::</small>
+    </main>
+  </body>
+</html>
