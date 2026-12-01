@@ -984,3 +984,85 @@ kbd {
     min-width: 0;
   }
 }
+
+/* ---- Merge: mark cards, then confirm in one small overlay ------------------------------ */
+.card-merge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+.card-merge:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.card-merge[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.board-node.marked {
+  outline: 2px dashed var(--primary);
+  outline-offset: 3px;
+}
+.merge-basket {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--composer-height, 90px) + 40px);
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100% - 32px));
+  padding: 12px 16px;
+  translate: -50% 0;
+  border-radius: var(--radius-card);
+  background: var(--elevation-popup);
+  box-shadow: var(--bar-shadow);
+}
+.merge-basket-hint {
+  margin: 0;
+  font-size: var(--type-small);
+  color: var(--muted);
+}
+.merge-basket-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.merge-basket-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 0 2px 0 12px;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-size: var(--type-small);
+}
+.merge-basket-chips li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.merge-basket-chips .icon-button {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.merge-basket-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

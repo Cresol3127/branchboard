@@ -437,6 +437,8 @@ type State = {
   branchFromMessage: (id: string, messageId: string) => string;
   branchOnDrop: (source: string, dragged: string, original: XYPosition) => void;
   mergeParents: () => string;
+  /** Merge any number (2+) of cards into one new empty card that sees all of them. */
+  mergeCards: (ids: string[]) => string;
   undo: () => void;
   redo: () => void;
   layout: () => void;
@@ -749,12 +751,15 @@ export const useStore = create<State>((set, get) => {
     }));
     return child.id;
   };
-  const mergeParents = () => {
+  /** One new empty card under any number (2 or more) of cards: it sees all of them. */
+  const mergeCards = (ids: string[]) => {
     const state = get();
     if (Object.values(state.streaming).some(Boolean)) return '';
     const b = currentBoard(state);
-    const chosen = b.nodes.filter((n) => n.selected);
-    if (chosen.length !== 2 || chosen.some((n) => n.type === 'group')) return '';
+    const wanted = new Set(ids);
+    const chosen = b.nodes.filter((n) => wanted.has(n.id));
+    if (wanted.size < 2 || chosen.length !== wanted.size || chosen.some((n) => n.type === 'group'))
+      return '';
     const parents = [...chosen].sort((a, c) => {
       const pa = absolutePosition(a, b.nodes),
         pc = absolutePosition(c, b.nodes);
@@ -778,7 +783,10 @@ export const useStore = create<State>((set, get) => {
       freeSlot(b, centred.x, centred.y, [0, 1, -1, 2, -2, 3, -3]) || centred,
     );
     const label = (title: string) => title.trim().slice(0, 60) || 'Untitled';
-    child.data.title = `Merge · ${label(parents[0].data.title)} + ${label(parents[1].data.title)}`;
+    const shown = parents.slice(0, 3).map((parent) => label(parent.data.title));
+    child.data.title = `Merge · ${shown.join(' + ')}${
+      parents.length > 3 ? ` + ${parents.length - 3} more` : ''
+    }`;
     const firstChat = parents.find((parent) => parent.type === 'chat');
     if (firstChat?.data.provider && firstChat.data.model) {
       child.data.provider = firstChat.data.provider;
@@ -805,6 +813,11 @@ export const useStore = create<State>((set, get) => {
       edges,
     }));
     return child.id;
+  };
+  /** The two selected cards: used by merge-and-ask in the message bar and the selection bar. */
+  const mergeParents = () => {
+    const chosen = currentBoard(get()).nodes.filter((n) => n.selected);
+    return chosen.length === 2 ? mergeCards(chosen.map((n) => n.id)) : '';
   };
   /**
    * A provider was just connected. New questions (the message bar's default) and still-empty
@@ -1630,6 +1643,7 @@ export const useStore = create<State>((set, get) => {
     branch: (id) => branch(id),
     branchFromMessage: (id, messageId) => branch(id, undefined, true, messageId),
     mergeParents,
+    mergeCards,
     branchOnDrop: (source, dragged, original) => {
       const node = currentBoard(get()).nodes.find((n) => n.id === dragged);
       if (!node) return;

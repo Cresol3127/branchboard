@@ -6,6 +6,8 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Merging is simpler: every card has a Merge button. Mark any number of cards, check them in a
+  small overlay, and confirm to get one new empty card that sees all of them.
 - Branches fan out evenly: the first follow-up sits under its card, and the next ones alternate to
   the right and left, so trees stay centered instead of drifting to one side.
 - Connections between cards are smooth curves again (like the first BranchBoard) and thinner:

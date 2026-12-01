@@ -1543,3 +1543,59 @@ describe('branch placement (balanced fan)', () => {
     );
   });
 });
+
+describe('merging marked cards', () => {
+  it('makes one empty child under any number of cards, in a single undo step', () => {
+    const s = store.useStore.getState();
+    const [a, b, c] = [
+      s.addNode('chat', { x: 0, y: 0 }),
+      s.addNode('chat', { x: 600, y: 0 }),
+      s.addNode('note', { x: 1200, y: 0 }),
+    ];
+    s.updateNode(a, { title: 'Alpha' });
+    s.updateNode(b, { title: 'Beta' });
+    s.updateNode(c, { title: 'Gamma' });
+    const before = board().nodes.length;
+    const pastBefore = store.useStore.getState().past.length;
+    const child = s.mergeCards([a, b, c]);
+    expect(child).toBeTruthy();
+    expect(board().nodes).toHaveLength(before + 1);
+    const node = board().nodes.find((n) => n.id === child)!;
+    expect(node.type).toBe('chat');
+    expect(node.data.messages).toEqual([]);
+    expect(node.data.title).toBe('Merge · Alpha + Beta + Gamma');
+    expect(
+      board()
+        .edges.filter((e) => e.target === child)
+        .map((e) => e.source)
+        .sort(),
+    ).toEqual([a, b, c].sort());
+    // Centred below all three parents.
+    expect(node.position.x).toBeGreaterThan(0);
+    expect(node.position.x).toBeLessThan(1200);
+    expect(store.useStore.getState().past.length).toBe(pastBefore + 1);
+    store.useStore.getState().undo();
+    expect(board().nodes.some((n) => n.id === child)).toBe(false);
+    expect(board().edges.some((e) => e.target === child)).toBe(false);
+  });
+
+  it('summarises long titles and refuses fewer than two distinct cards', () => {
+    const s = store.useStore.getState();
+    const ids = [0, 1, 2, 3, 4].map((i) => s.addNode('chat', { x: i * 400, y: 0 }));
+    ids.forEach((id, i) => s.updateNode(id, { title: `Card ${i + 1}` }));
+    expect(s.mergeCards([ids[0]])).toBe('');
+    expect(s.mergeCards([ids[0], ids[0]])).toBe('');
+    expect(s.mergeCards([ids[0], 'missing'])).toBe('');
+    const child = s.mergeCards(ids);
+    expect(board().nodes.find((n) => n.id === child)!.data.title).toBe(
+      'Merge · Card 1 + Card 2 + Card 3 + 2 more',
+    );
+  });
+
+  it('does not merge while an answer is streaming', () => {
+    const s = store.useStore.getState();
+    const [a, b] = [s.addNode('chat', { x: 0, y: 0 }), s.addNode('chat', { x: 500, y: 0 })];
+    store.useStore.setState({ streaming: { [a]: true } });
+    expect(s.mergeCards([a, b])).toBe('');
+  });
+});
