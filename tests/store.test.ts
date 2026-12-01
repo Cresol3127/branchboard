@@ -1519,3 +1519,27 @@ describe('connecting a provider', () => {
     expect(store.useStore.getState().toast).toBe('');
   });
 });
+
+describe('branch placement (balanced fan)', () => {
+  it('fans siblings 0, +1, -1, +2, -2 lanes around the parent', () => {
+    expect([0, 1, 2, 3, 4, 5].map(store.fanLane)).toEqual([0, 1, -1, 2, -2, 3]);
+  });
+
+  it('puts the first child under its parent and alternates the rest to both sides', () => {
+    const s = store.useStore.getState();
+    const parent = s.addNode('chat', { x: 1000, y: 0 });
+    const ids = [1, 2, 3, 4].map(() => s.branch(parent));
+    const p = board().nodes.find((n) => n.id === parent)!;
+    const [first, second, third, fourth] = ids.map(
+      (id) => board().nodes.find((n) => n.id === id)!.position,
+    );
+    expect(first.x).toBe(p.position.x);
+    expect(first.y).toBeGreaterThan(p.position.y);
+    expect(second.x).toBeGreaterThan(p.position.x);
+    expect(third.x).toBeLessThan(p.position.x);
+    expect(fourth.x).toBeGreaterThan(second.x);
+    expect(new Set(ids.map((id) => board().nodes.find((n) => n.id === id)!.position.y)).size).toBe(
+      1,
+    );
+  });
+});
