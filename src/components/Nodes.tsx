@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Handle, NodeResizer, Position, type NodeProps } from '@xyflow/react';
 import {
   GitBranch,
@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronsDownUp,
+  Check,
   Copy,
   GitMerge,
   Link2,
@@ -15,11 +16,8 @@ import {
   MessageCircle,
   StickyNote,
   Folder,
-  Pencil,
   Trash2,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { currentBoard, useStore } from '../store';
 import { canConnect } from '../graph';
 import { nodeLabel } from '../nodeLabel';
@@ -32,17 +30,7 @@ import { useWorkspacePanels } from '../workspacePanels';
 import { NoteContent } from './NoteContent';
 import { useCanvasTextSelection } from './useCanvasTextSelection';
 import { ConnectModal } from './ConnectModal';
-
-const MessageMarkdown = memo(function MessageMarkdown({ text }: { text: string }) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{ a: (props) => <a {...props} className="nodrag nopan" /> }}
-    >
-      {text}
-    </ReactMarkdown>
-  );
-});
+import { ChatContent, copyText } from './ChatContent';
 
 function Anchors() {
   return (
@@ -171,9 +159,28 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       observer.disconnect();
     };
   }, [id, data.autoSize, data.collapsed, expanded, type, state.sizeToContent]);
+  // Follow a streaming answer only while the reader is at the bottom; scrolling up to read
+  // stops the follow. The question stays visible as the card's sticky header either way.
+  const follow = useRef(true);
   useEffect(() => {
-    if (streaming) contentRef.current?.scrollTo({ top: contentRef.current.scrollHeight });
+    const el = contentRef.current;
+    if (streaming && el && follow.current) el.scrollTo({ top: el.scrollHeight });
   }, [data.messages, streaming]);
+  // When an answer finishes and the reader never took over the scroll, show its beginning:
+  // on the canvas a card should read from the top of the answer, not from its last line.
+  const wasStreaming = useRef(streaming);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (streaming) follow.current = true;
+    else if (wasStreaming.current && follow.current && el)
+      el.scrollTo({
+        top: 0,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+    wasStreaming.current = streaming;
+  }, [streaming]);
+  const [copied, setCopied] = useState(false);
+  const lastAnswer = [...data.messages].reverse().find((m) => m.role === 'assistant')?.content;
   const update = (values: Partial<BoardNode['data']>, record = false) =>
     state.updateNode(id, values, record);
   const choose = () =>
@@ -186,6 +193,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       ref={rootRef}
       aria-label={nodeLabel({ type, data })}
       // React Flow's nokey exempts card gestures from its Shift-rectangle capture handler.
+      data-autosize={Boolean(data.autoSize)}
       className={`board-node nokey ${type}-node ${expanded ? 'expanded' : ''} ${streaming ? 'streaming' : ''} color-${data.color}`}
       onPointerDownCapture={(e) => {
         // Mouse drags work on content; touch gestures inside scroll regions remain native scrolling.
@@ -258,7 +266,15 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
             <NoteContent id={id} note={data.note} expanded={expanded} />
           ) : (
             <>
-              <div ref={contentRef} className="messages sizing-region nowheel">
+              <div
+                ref={contentRef}
+                className="messages sizing-region nowheel"
+                onScroll={(event) => {
+                  const el = event.currentTarget;
+                  el.dataset.scrolled = String(el.scrollTop > 4);
+                  follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+                }}
+              >
                 <div className="sizing-content">
                   {!data.messages.length && (
                     <div className="empty-conversation">
@@ -273,64 +289,25 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                       </p>
                     </div>
                   )}
-                  {data.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      data-message-id={m.id}
-                      tabIndex={-1}
-                      className={`message ${m.role} ${streaming && !m.content ? 'pending' : ''} ${matchedMessage === m.id ? 'search-match' : ''}`}
-                    >
-                      <div className="message-heading">
-                        <span className="message-label">
-                          {m.role === 'user' ? 'You' : m.role === 'system' ? 'System' : 'Assistant'}
-                        </span>
-                        <div
-                          className="message-tools nodrag nopan"
-                          role="group"
-                          aria-label={`Actions for ${m.role} message`}
-                        >
-                          <IconButton
-                            label="Branch from this message"
-                            title="Inherit messages through this turn only; later turns are excluded"
-                            disabled={historyBusy}
-                            onClick={() => {
-                              const child = state.branchFromMessage(id, m.id);
-                              if (child)
-                                useStore.setState({
-                                  historyTarget: {
-                                    boardId: board.id,
-                                    nodeId: child,
-                                    focus: false,
-                                    reveal: true,
-                                  },
-                                });
-                            }}
-                          >
-                            <GitBranch size={16} />
-                          </IconButton>
-                          <IconButton
-                            label="Edit message"
-                            disabled={historyBusy}
-                            onClick={() => editHistory(m.id, 'edit')}
-                          >
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton
-                            label="Delete message"
-                            disabled={historyBusy}
-                            onClick={() => editHistory(m.id, 'delete')}
-                          >
-                            <Trash2 size={16} />
-                          </IconButton>
-                        </div>
-                      </div>
-                      <div className="markdown">
-                        <MessageMarkdown
-                          text={m.content || (streaming ? 'Thinking…' : 'No response received.')}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  <ChatContent
+                    messages={data.messages}
+                    streaming={streaming}
+                    busy={historyBusy}
+                    matchedMessage={matchedMessage}
+                    onEdit={editHistory}
+                    onBranch={(messageId) => {
+                      const child = state.branchFromMessage(id, messageId);
+                      if (child)
+                        useStore.setState({
+                          historyTarget: {
+                            boardId: board.id,
+                            nodeId: child,
+                            focus: false,
+                            reveal: true,
+                          },
+                        });
+                    }}
+                  />
                   {data.error && (
                     <p role="alert" className="error">
                       {data.error}
@@ -338,24 +315,6 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                   )}
                 </div>
               </div>
-              {expanded && (
-                <div className="conversation-bottom nodrag nowheel">
-                  {data.messages.length > 0 && (
-                    <div className="conversation-actions">
-                      {!streaming && (
-                        <button onClick={() => void state.generate(id)}>
-                          <RotateCcw size={12} />
-                          {data.error ? 'Retry' : 'Regenerate'}
-                        </button>
-                      )}
-                      <button onClick={() => revealNew(state.branch(id))}>
-                        <GitBranch size={12} />
-                        Branch
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
         </>
@@ -364,6 +323,35 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
         <div className="node-bottom-actions">
           {type === 'chat' && <ModelSelector id={id} data={data} streaming={streaming} />}
           <span className="node-bottom-spacer" />
+          {type === 'chat' && data.messages.length > 0 && (
+            <div className="card-actions" role="group" aria-label="Answer actions">
+              {lastAnswer && (
+                <IconButton
+                  label={copied ? 'Answer copied' : 'Copy answer'}
+                  onClick={async () => {
+                    if (await copyText(lastAnswer)) {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    }
+                  }}
+                >
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                </IconButton>
+              )}
+              {!streaming && (
+                <IconButton
+                  label={data.error ? 'Retry' : 'Regenerate'}
+                  disabled={historyBusy}
+                  onClick={() => void state.generate(id)}
+                >
+                  <RotateCcw size={16} />
+                </IconButton>
+              )}
+              <IconButton label="Branch" onClick={() => revealNew(state.branch(id))}>
+                <GitBranch size={16} />
+              </IconButton>
+            </div>
+          )}
           <IconButton label="Collapse node" onClick={() => update({ collapsed: true }, true)}>
             <ChevronsDownUp size={16} />
           </IconButton>

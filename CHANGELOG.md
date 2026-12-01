@@ -6,6 +6,17 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Chat cards are easier to work with. The question is now the card's header and stays in view
+  as the answer scrolls (it condenses to two lines, like a collapsing app bar), so you can tell
+  what every card is about at a glance. The answer reads like a document: no "You" and
+  "Assistant" labels, headings that fit the card, a light table that scrolls sideways, and code
+  blocks with a language label and a Copy button. Copy answer, Regenerate and Branch are icon
+  buttons beside the model, and a finished answer opens at its beginning.
+- Saving an API key now switches new questions and empty cards to that provider when the
+  current one has no key, and Models shows a "Connected" list of the providers that can answer.
+  Keys are never shown.
+- Custom color palettes are easy to find: a "Create your own palette" button in Settings, a
+  "Create a color palette" search command, a Tips & shortcuts entry and a tour step.
 - A complete sign-in page: Google or GitHub, with plain-language errors.
 - Use BranchBoard without an account: "Continue without an account" starts a guest session.
   Guests keep canvases on their device and can save keys; "Sign in to sync" upgrades the same

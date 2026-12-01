@@ -46,7 +46,7 @@ export function exportFilter(node: HTMLElement) {
     !node.matches(
       '.react-flow__handle, .react-flow__resize-control, .react-flow__edgelabel-renderer, ' +
         '.node-heading-actions, .note-toolbar, .rich-note-hint, .composer, .model-selector, ' +
-        '.conversation-bottom, .node-bottom-actions, .node-context-button, .context-chip, .message-tools, .annotation-hit, [data-export-ignore]',
+        '.node-bottom-actions, .code-copy, .node-context-button, .context-chip, .message-tools, .annotation-hit, [data-export-ignore]',
     )
   );
 }
