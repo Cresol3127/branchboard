@@ -653,7 +653,8 @@ export function Help({
               <span>06</span>
               <h3>Arrange the canvas</h3>
               <p>
-                Drag a card&rsquo;s surface to move it and drag its edges or corners to resize. Hold
+                Drag the move handle in a card&rsquo;s bottom-right corner to move it, drag its
+                edges or corners to resize, and drag across its text to select and copy it. Hold
                 Space and drag to pan, scroll or pinch to zoom, and use Fit canvas or Auto-arrange
                 to tidy up. Right-click a card or the canvas for more actions.
               </p>

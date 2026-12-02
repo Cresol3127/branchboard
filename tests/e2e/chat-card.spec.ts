@@ -112,11 +112,16 @@ test('answers are easy to take away: copy the answer, copy code, scroll wide tab
   );
   await expect(code.getByRole('button', { name: 'Code copied' })).toBeVisible();
   await expect(card.locator('.table-scroll table')).toBeVisible();
-  // Headings stay inside the type scale: no taller than the 16px "large" size.
+  // Headings sit between the 15px body and the 20px h1, and stay larger than the body text.
   const heading = card.locator('.markdown h2');
-  expect(
-    await heading.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-  ).toBeLessThanOrEqual(16);
+  const headingSize = await heading.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(headingSize).toBeLessThanOrEqual(20);
+  expect(headingSize).toBeGreaterThan(
+    await card
+      .locator('.markdown p')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  );
 });
 
 test('card actions appear for the card in use and keep their names', async ({ page }) => {
