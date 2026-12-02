@@ -1,4 +1,13 @@
-import { Component, memo, useId, useMemo, useState, type ReactNode } from 'react';
+import {
+  Component,
+  memo,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   BarChart3,
   ChevronDown,
@@ -95,6 +104,9 @@ function ComparisonIsland({
   const [closed, setClosed] = useState(false);
   // Selection is often a step toward something else (merging, deleting, branching), so the
   // island always starts as a compact pill and expands only when clicked.
+  const rootRef = useRef<HTMLElement>(null);
+  /** True when the island would sit under the board tools; it then moves below them. */
+  const [underTools, setUnderTools] = useState(false);
   const [collapsed, setCollapsed] = useState(true);
   const [expandedDetails, setExpandedDetails] = useState(false);
   const [prices, setPrices] = useState(loadPrices);
@@ -109,6 +121,24 @@ function ComparisonIsland({
 
   // Default compact size showing the header + first green big text box!
   const [size, setSize] = useState<{ width: number; height: number }>(DEFAULT_COMPACT_SIZE);
+  useLayoutEffect(() => {
+    const parent = rootRef.current?.parentElement;
+    if (!parent) return;
+    const measure = () => {
+      const tools = parent.querySelector<HTMLElement>('.board-tools');
+      // Island width comes from state, not the DOM, so moving it cannot change the answer.
+      const islandWidth = collapsed ? 360 : size.width;
+      const islandRight = parent.clientWidth / 2 + position.x + islandWidth / 2;
+      const toolsLeft = tools ? parent.clientWidth - tools.offsetWidth - 24 : parent.clientWidth;
+      setUnderTools(islandRight > toolsLeft);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    const tools = parent.querySelector('.board-tools');
+    if (tools) observer.observe(tools);
+    return () => observer.disconnect();
+  }, [collapsed, size.width, position.x]);
   const [isResizing, setIsResizing] = useState(false);
 
   // Header dragging handlers (window move)
@@ -360,6 +390,8 @@ function ComparisonIsland({
 
   return (
     <section
+      ref={rootRef}
+      data-under-tools={underTools}
       className={`token-island nodrag nopan nowheel ${collapsed ? 'token-island-collapsed' : ''}`}
       role="region"
       aria-label="Token and branch comparison"
