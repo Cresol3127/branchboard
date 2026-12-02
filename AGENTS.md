@@ -257,6 +257,14 @@ docs/                   deploy-vercel-supabase.md, palette-sources.md, gallery.m
 
 Follow the **Material 3 Expressive (MD3E) guidelines strictly** for every visual, layout and motion decision. When unsure, check the official guidelines instead of guessing. Take colors, shapes, type and motion from the tokens in `src/design.css` and `src/motion.ts`, never one-off values. Honor reduced motion.
 
+## Versions and releases
+
+- The app version is `version` in `package.json` (`src/version.ts` reads it). The sidebar shows it next to the logo (`.version-link`); clicking it opens Help on the "What's new" tab.
+- Versions are `Major.minor.bugfix`, three whole numbers (1.10.0 is newer than 1.9.0). Releases on GitHub use the tag as the plain title (`v1.18.0`), with short bullet notes only (each at most two sentences, no mention of removed features).
+- "What's new" is **generated**, never hand-written: `scripts/fetch-releases.mjs` reads the public GitHub releases and writes `src/releases.json` before every build (`npm run build` and the Vercel `buildCommand`). If GitHub is unreachable it keeps the saved copy. Never edit `src/releases.json` by hand. Run `npm run releases` to refresh it locally.
+- To ship a release, in this order: bump `package.json`, commit and push, create the GitHub release (`gh release create vX.Y.Z --title vX.Y.Z --notes "- ..."`), then deploy (`npx vercel deploy --prod --yes`). The deploy must come after the release or the new notes will not show.
+- Direct pushes to `main`, no pull requests. No Claude attribution lines in commits or releases.
+
 ## First-run tour, offline and error pages
 
 - Tour (`src/tour.ts` steps and placement, `src/components/Tour.tsx`, `src/tour.css`): it spotlights live UI by selector. Keep those selectors stable or update the steps. A step whose target is missing is skipped.
