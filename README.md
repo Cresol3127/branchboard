@@ -46,12 +46,23 @@ npm test            # unit and HTTP tests
 npm run test:e2e    # browser tests (run npx playwright install chromium once)
 ```
 
-See the [releases](https://github.com/Cresol3127/branchboard/releases) for what changed and the
-[contributor guide](AGENTS.md) to get involved.
+See the [releases](https://github.com/Cresol3127/branchboard/releases) for what changed.
 
 ## Data and security
 
 Boards and keys stay on your machine; only the selected conversation is sent to the provider you configure.
+
+## Contributing
+
+Contributions are welcome through issues and pull requests.
+
+- **Issues:** report a bug or suggest a feature in [Issues](https://github.com/Cresol3127/branchboard/issues).
+  Search first, then describe what you expected, what happened, the steps to reproduce it,
+  and your browser and OS. Screenshots help.
+- **Pull requests:** fork the repo, create a branch, make your change and run `npm test`.
+  Open a PR against `main` that explains what changed and why, and link the issue it
+  addresses. Keep PRs small and focused. The [contributor guide](AGENTS.md) covers the code
+  conventions.
 
 ## Made by
 
