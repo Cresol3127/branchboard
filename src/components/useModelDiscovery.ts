@@ -18,10 +18,11 @@ export function useModelDiscovery() {
       if (catalogIsStale(state.modelCatalog))
         void state.refreshModelCatalog(false, controller.signal).catch(() => {});
       for (const provider of state.providers) {
-        // Cloud selections update from public catalogs, never by automatically using saved keys.
+        // A saved key is asked which models it can use (a free list call, no tokens), so the
+        // picker only offers models that will work. Ollama is checked the same way.
         if (
-          provider.id === 'ollama' &&
           provider.configured &&
+          (provider.id === 'ollama' || provider.hasKey) &&
           modelsAreStale(state.modelDiscovery[provider.id])
         )
           void state.refreshModels(provider.id, controller.signal).catch(() => {

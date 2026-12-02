@@ -104,12 +104,34 @@ export function catalogIsStale(state: ModelCatalogState, now = Date.now()) {
 export function catalogModelChoices(
   provider: PublicProvider,
   catalog: ModelCatalogState,
-  _discovery?: ModelDiscovery,
+  discovery?: ModelDiscovery,
 ) {
   const entry = hasPublicCatalog(provider.id) ? catalog.providers[provider.id] : undefined;
-  // Cloud discovery/defaults/extras are NOT evidence that a model is current-generation.
-  // They stay selectable separately as saved/manual choices. Local discovery is installed-only.
-  return [...new Set(provider.id === 'ollama' ? provider.models : (entry?.models ?? []))].sort();
+  // Cloud defaults/extras are NOT evidence that a model is current-generation. They stay
+  // selectable separately as saved/manual choices. Local discovery is installed-only.
+  const latest = [...new Set(provider.id === 'ollama' ? provider.models : (entry?.models ?? []))];
+  // Once the saved key has been asked which models it can use, only those remain offered.
+  const accessible = keyModels(provider, discovery);
+  return (accessible ? latest.filter((m) => accessible.has(m)) : latest).sort();
+}
+
+/** Model ids the provider reported for this key at the last successful check; undefined if unknown. */
+export function keyModels(provider: PublicProvider, discovery?: ModelDiscovery) {
+  return provider.id !== 'ollama' && discovery?.accessible && !discovery.error
+    ? new Set(discovery.accessible)
+    : undefined;
+}
+
+/** Models the key can use that are not in the latest-generation list (older or specialised ones). */
+export function otherKeyModels(
+  provider: PublicProvider,
+  catalog: ModelCatalogState,
+  discovery?: ModelDiscovery,
+) {
+  const accessible = keyModels(provider, discovery);
+  if (!accessible) return [];
+  const shown = new Set(catalogModelChoices(provider, catalog, discovery));
+  return [...accessible].filter((m) => !shown.has(m)).sort();
 }
 
 export function catalogLabel(state: ModelCatalogState, id: CatalogProviderId) {

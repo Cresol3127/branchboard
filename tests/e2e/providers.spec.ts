@@ -64,6 +64,10 @@ async function setup(page: Page) {
         : `data: ${JSON.stringify({ token: `Reply from ${request.provider}` })}\n\ndata: {"done":true}\n\n`,
     });
   });
+  // Saved keys are asked which models they can use; tests never reach a real provider.
+  await page.route(/\/api\/providers\/(?!ollama\/)[^/]+\/models/, (route) =>
+    route.fulfill({ status: 502, json: { error: 'Models unavailable in tests' } }),
+  );
   await page.goto('/');
   await command(page, 'New canvas');
   await page.getByRole('button', { name: 'Add conversation', exact: true }).click();
@@ -295,7 +299,8 @@ test('automatically refreshes keyless public catalogs, keeps offline choices and
   await expect.poll(() => ollamaCalls).toBe(1);
   await expect(chat.locator('.model-selector')).toContainText('gpt-4o-mini');
   expect(publicCalls).toBe(1);
-  expect(keyCalls).toBe(0);
+  // A saved key is asked which models it can use (a list call only), at the same cadence.
+  expect(keyCalls).toBeGreaterThan(0);
   fail = true;
   await page.clock.fastForward(16 * 60 * 1000);
   await expect(selector).toContainText('Public model catalog is unavailable');
@@ -319,7 +324,6 @@ test('automatically refreshes keyless public catalogs, keeps offline choices and
     window.dispatchEvent(new Event('focus'));
   });
   await expect(selector).not.toContainText('Public model catalog is unavailable');
-  expect(keyCalls).toBe(0);
 });
 
 test('updates public catalogs before keys, shows no unconfigured choices, and restores selected models and history offline', async ({
@@ -351,6 +355,9 @@ test('updates public catalogs before keys, shows no unconfigured choices, and re
       json: { configured: providers.some((p) => p.configured), model: 'gpt-4o-mini', providers },
     });
   });
+  await page.route('**/api/providers/*/models', (route) =>
+    route.fulfill({ json: { models: ['new-keyless-model'] } }),
+  );
   await page.route('**/api/models/catalog*', (route) => {
     publicCalls++;
     return route.fulfill(
@@ -400,7 +407,8 @@ test('updates public catalogs before keys, shows no unconfigured choices, and re
   await expect(
     selector.getByRole('option', { name: 'new-keyless-model · OpenAI', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
-  expect(keyCalls).toBe(0);
+  // Once a key is saved it is only used to list models, never to chat.
+  expect(keyCalls).toBeGreaterThan(0);
 });
 
 test('allows keyboard custom IDs on mobile and keeps provider lists usable when discovery is unsupported', async ({
@@ -460,4 +468,25 @@ test('allows keyboard custom IDs on mobile and keeps provider lists usable when 
     .boundingBox();
   expect(headingBounds!.y).toBeGreaterThanOrEqual(dialogBounds!.y + 8);
   await expect(settings.getByRole('button', { name: 'Back to canvas', exact: true })).toBeVisible();
+});
+
+test('the model picker only offers models the saved key can use', async ({ page }) => {
+  await setup(page);
+  await page.route('**/api/providers/openai/models', (route) =>
+    route.fulfill({
+      json: { models: ['gpt-4o-mini', 'older-but-allowed', 'text-embedding-3-small'] },
+    }),
+  );
+  await page.route('**/api/models/catalog*', (route) =>
+    route.fulfill({ json: publicCatalog(['gpt-4o-mini', 'locked-model']) }),
+  );
+  await page.reload();
+  const chat = page.locator('.react-flow__node-chat').first();
+  await chat.getByRole('button', { name: /^Select model:/ }).click();
+  const selector = page.getByRole('dialog', { name: 'Model selector', exact: true });
+  await expect(
+    selector.getByRole('option', { name: /^gpt-4o-mini · OpenAI/ }).first(),
+  ).toBeVisible();
+  await expect(selector.getByRole('option', { name: /^older-but-allowed · OpenAI/ })).toBeVisible();
+  await expect(selector.getByRole('option', { name: /^locked-model/ })).toHaveCount(0);
 });

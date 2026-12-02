@@ -6,6 +6,8 @@ export type ModelDiscovery = {
   checkedAt?: number;
   updatedAt?: number;
   error?: string;
+  /** Model ids the saved key could list at the last successful check (cloud providers). */
+  accessible?: string[];
 };
 export type ModelDiscoveryState = Partial<Record<ProviderId, ModelDiscovery>>;
 
