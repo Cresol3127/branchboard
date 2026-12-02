@@ -50,3 +50,11 @@ export async function closeNavigation(page: Page) {
   if (await scrim.isVisible()) await scrim.click({ position: { x: 380, y: 400 } });
   await expect(scrim).toHaveCount(0);
 }
+
+/** A board backup chosen while a canvas is open asks where to put it; these tests want a new canvas. */
+export async function importAsNewCanvas(page: Page) {
+  await page
+    .getByRole('region', { name: 'Import board backup' })
+    .getByRole('button', { name: 'As a new canvas' })
+    .click();
+}

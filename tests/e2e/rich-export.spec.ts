@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { command } from './helpers';
+import { command, importAsNewCanvas } from './helpers';
 
 async function newNote(page: Page, source: string) {
   await page.goto('/');
@@ -271,6 +271,7 @@ test('annotation-only export includes remote visible strokes at any zoom and omi
       }),
     ),
   });
+  await importAsNewCanvas(page);
   await expect(page.getByRole('textbox', { name: 'Canvas name', exact: true })).toHaveValue(
     'Ink export',
   );
