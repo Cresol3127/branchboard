@@ -115,3 +115,21 @@ export function latestGenerationModels(models: GenerationModel[], now = Date.now
   }
   return [...new Set(result)].sort();
 }
+
+/**
+ * Whether a model id returned by a provider's model list can hold a text conversation. Providers
+ * list embeddings, speech, image and moderation models next to chat models; offering those in the
+ * picker would only produce failed requests. Unknown providers keep everything.
+ */
+export function isChatModel(provider: string, id: string): boolean {
+  const name = id.toLowerCase();
+  const never =
+    /embed|moderation|whisper|\btts\b|-tts|dall-e|gpt-image|\bsora|transcribe|realtime|rerank/;
+  if (never.test(name)) return false;
+  if (provider === 'openai')
+    return !/(^|-)(davinci|babbage|curie|ada)\b|instruct|audio|search-preview|computer-use/.test(
+      name,
+    );
+  if (provider === 'groq') return !/playai|guard|orpheus/.test(name);
+  return true;
+}

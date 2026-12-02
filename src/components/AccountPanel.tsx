@@ -1,13 +1,5 @@
 import type { UserIdentity } from '@supabase/supabase-js';
-import {
-  Download,
-  KeyRound,
-  Link2,
-  LogOut,
-  ShieldAlert,
-  Trash2,
-  Unlink,
-} from 'lucide-react';
+import { Download, KeyRound, Link2, LogOut, ShieldAlert, Trash2, Unlink } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { create } from 'zustand';
 import { apiFetch } from '../api';

@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import { useStore } from '../store';
 import type { NodeData } from '../types';
 import type { ProviderId } from '../providers';
-import { catalogModelChoices } from '../modelCatalog';
+import { catalogModelChoices, keyModels, otherKeyModels } from '../modelCatalog';
 import { selectableProviders } from '../modelPreferences';
 import { useAddedModels } from '../addedModels';
 import { ModelDropdown, type ModelOption } from './ModelDropdown';
@@ -51,12 +51,28 @@ export function ModelSelector({
     ),
   );
   available.forEach((p) =>
+    otherKeyModels(p, catalog, discovery[p.id]).forEach((m) =>
+      include(p.id, m, 'Also available to your key'),
+    ),
+  );
+  available.forEach((p) =>
     [
       ...p.extraModels,
       ...added.models.filter((c) => c.provider === p.id).map((c) => c.model),
     ].forEach((m) => include(p.id, m, 'Added by ID')),
   );
-  include(value.provider, value.model, 'Current');
+  const currentProvider = providers.find((p) => p.id === value.provider);
+  const verified = currentProvider && keyModels(currentProvider, discovery[value.provider]);
+  include(
+    value.provider,
+    value.model,
+    verified && !verified.has(value.model) ? 'Not available to your key' : 'Current',
+  );
+  const note = preferenceError || added.error || catalog.error || catalog.cacheError;
+  const keyNote =
+    currentProvider && currentProvider.id !== 'ollama' && discovery[currentProvider.id]?.error
+      ? "Couldn't check which models your key can use, so the public list is shown."
+      : '';
   const choose = (provider: ProviderId, model: string, saveAdded = false) => {
     const state = useStore.getState();
     if (
@@ -116,9 +132,9 @@ export function ModelSelector({
           >
             Manage providers
           </button>
-          {(preferenceError || added.error || catalog.error || catalog.cacheError) && (
+          {(note || keyNote) && (
             <p role="status" className="model-list-note">
-              {preferenceError || added.error || catalog.error || catalog.cacheError}
+              {note || keyNote}
             </p>
           )}
         </>

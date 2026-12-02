@@ -1,3 +1,4 @@
+import { isChatModel } from '../src/modelGeneration';
 import { readFileSync } from 'node:fs';
 import { writeFile, rename, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -338,7 +339,8 @@ export async function fetchModels(
         : id === 'google'
           ? entry.name?.replace(/^models\//, '')
           : entry.id;
-      if (typeof name === 'string' && name.length <= 512) models.push(name);
+      if (typeof name === 'string' && name.length <= 512 && isChatModel(id, name))
+        models.push(name);
     }
     if (id === 'google' && data.nextPageToken)
       page = `?pageToken=${encodeURIComponent(data.nextPageToken)}`;

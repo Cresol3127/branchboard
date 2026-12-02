@@ -1254,7 +1254,14 @@ export const useStore = create<State>((set, get) => {
                 ),
                 modelDiscovery: {
                   ...s.modelDiscovery,
-                  [provider.id]: { loading: false, checkedAt: now, updatedAt: now },
+                  [provider.id]: {
+                    loading: false,
+                    checkedAt: now,
+                    updatedAt: now,
+                    accessible: [
+                      ...new Set<string>(result.models.map((m: string) => m.trim())),
+                    ].sort(),
+                  },
                 },
               }));
             } catch (error) {

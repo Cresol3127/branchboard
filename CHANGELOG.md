@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- The model picker now offers only models your saved API key can use (embedding, speech and image
+  models are filtered out). Models the key can use but that are not the latest appear under "Also
+  available to your key"; if the check fails the public list is shown with a note.
 - Failed model calls show a plain sentence and a next step (Retry, Open Models) in the card and the
   message bar. The provider's own text moved behind a collapsed Details with a Copy button.
 - A half-written message now follows you: when Branch or picking another card changes where it will
