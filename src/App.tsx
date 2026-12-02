@@ -94,6 +94,7 @@ import { AccountPanel, useAccountPanel } from './components/AccountPanel';
 import { CrashTestHook, NotFound } from './components/ErrorPages';
 import { AccountMenu } from './components/AccountMenu';
 import { AuthSplash, SignIn } from './components/SignIn';
+import { SyncConflicts } from './components/SyncConflicts';
 import { MergeBasket } from './components/MergeBasket';
 import { hostedMode } from './hostedMode';
 import { decideMerge, startGuest, startSync, stopSync, useSync } from './sync';
@@ -1659,6 +1660,7 @@ function HostedApp() {
       />
     );
   }
+  if (sync.conflicts.length) return <SyncConflicts />;
   return (
     <>
       <WorkspaceRoot />

@@ -22,6 +22,8 @@ export type SyncPlan = {
   /** True when `boards` differs from the local list (the store must be updated). */
   changedLocal: boolean;
   conflicts: number;
+  /** One entry per kept conflict copy, so the user can choose which version stays. */
+  conflictList: { id: string; copyId: string }[];
 };
 
 /** Board content that syncs: transient selection/drag state is left out. */
@@ -73,6 +75,7 @@ export function reconcile(
   const nextKnown: Known = {};
   let changedLocal = false;
   let conflicts = 0;
+  const conflictList: SyncPlan['conflictList'] = [];
 
   for (const board of local) {
     const seen = known[board.id];
@@ -105,6 +108,11 @@ export function reconcile(
       // Both sides made the same change.
       result.push(board);
       nextKnown[board.id] = { revision: server.revision, hash: boardHash(board) };
+    } else if (!board.nodes.length) {
+      // An empty canvas (such as a fresh default one) has nothing to lose: take the server's.
+      changedLocal = true;
+      result.push(server.data);
+      nextKnown[board.id] = { revision: server.revision, hash: boardHash(server.data) };
     } else {
       conflicts++;
       changedLocal = true;
@@ -113,6 +121,7 @@ export function reconcile(
       const copy = conflictCopy(board, makeId());
       result.push(copy);
       pushes.push({ board: copy, revision: null });
+      conflictList.push({ id: board.id, copyId: copy.id });
     }
   }
 
@@ -129,5 +138,13 @@ export function reconcile(
       changedLocal = true;
     }
   }
-  return { boards: result, pushes, deletes, known: nextKnown, changedLocal, conflicts };
+  return {
+    boards: result,
+    pushes,
+    deletes,
+    known: nextKnown,
+    changedLocal,
+    conflicts,
+    conflictList,
+  };
 }

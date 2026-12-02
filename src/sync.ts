@@ -21,12 +21,22 @@ import type { Board, WorkspaceOrganization } from './types';
  * Organization and the open canvas are last-writer-wins. Snapshots stay on the device.
  */
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'saved' | 'offline' | 'error';
+export type SyncConflict = {
+  id: string;
+  copyId: string;
+  name: string;
+  mine: { cards: number; updatedAt: number };
+  theirs: { cards: number; updatedAt: number };
+};
+
 export const useSync = create<{
   status: SyncStatus;
   message: string;
   ready: boolean;
   /** A guest signed in to an existing account: ask before adding this device's canvases. */
   merge: { count: number } | null;
+  /** Canvases edited on two devices: the other device's version kept its place, this one is a copy. */
+  conflicts: SyncConflict[];
   /** When the server last confirmed this device's canvases. */
   lastSynced: number | null;
 }>(() => ({
@@ -34,6 +44,7 @@ export const useSync = create<{
   message: '',
   ready: false,
   merge: null,
+  conflicts: [],
   lastSynced: null,
 }));
 
@@ -338,13 +349,24 @@ async function cycle() {
     });
     saveWorkspace();
   }
-  if (plan.conflicts)
-    useStore.setState({
-      toast:
-        plan.conflicts === 1
-          ? 'A canvas changed on another device too. Your version was kept as a conflict copy.'
-          : `${plan.conflicts} canvases changed on another device too. Your versions were kept as conflict copies.`,
+  if (plan.conflictList.length) {
+    const byId = new Map(plan.boards.map((b) => [b.id, b]));
+    const found = plan.conflictList.flatMap(({ id, copyId }) => {
+      const theirs = byId.get(id);
+      const mine = byId.get(copyId);
+      if (!theirs || !mine) return [];
+      return [
+        {
+          id,
+          copyId,
+          name: theirs.name,
+          mine: { cards: mine.nodes.length, updatedAt: mine.updatedAt },
+          theirs: { cards: theirs.nodes.length, updatedAt: theirs.updatedAt },
+        },
+      ];
     });
+    useSync.setState((s) => ({ conflicts: [...s.conflicts, ...found] }));
+  }
   const retry = await pushBoards(plan, useStore.getState().boards);
   await syncMeta(useStore.getState().boards);
   writeRecord(record);
@@ -354,6 +376,32 @@ async function cycle() {
 }
 const pick = (known: Known, ids: string[]) =>
   Object.fromEntries(ids.filter((id) => known[id]).map((id) => [id, known[id]]));
+
+/**
+ * Settle one conflict. "mine" puts this device's version back under the original canvas, "theirs"
+ * drops this device's copy, "both" keeps the two canvases. Either way the pair is no longer asked about.
+ */
+export function resolveConflict(copyId: string, choice: 'mine' | 'theirs' | 'both') {
+  const conflict = useSync.getState().conflicts.find((c) => c.copyId === copyId);
+  useSync.setState((s) => ({ conflicts: s.conflicts.filter((c) => c.copyId !== copyId) }));
+  if (!conflict || choice === 'both') return;
+  const { boards, organization } = useStore.getState();
+  const copy = boards.find((b) => b.id === conflict.copyId);
+  const next = boards
+    .filter((b) => b.id !== conflict.copyId)
+    .map((b) =>
+      choice === 'mine' && copy && b.id === conflict.id
+        ? { ...copy, id: conflict.id, name: conflict.name }
+        : b,
+    );
+  if (!next.length) return;
+  useStore.getState().applySyncedWorkspace({
+    boards: next,
+    organization: pruneOrganization(organization, next),
+  });
+  saveWorkspace();
+  void syncNow();
+}
 
 /** Run one sync pass now (or after the current one), resolving when the data is saved. */
 export function syncNow(): Promise<void> {
