@@ -1292,3 +1292,57 @@ kbd {
     transition: none;
   }
 }
+
+/* ---- Failed model calls: one plain sentence, raw provider text behind Details ----------- */
+.error-notice {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--md-sys-color-error, #b3261e) 10%, transparent);
+  color: var(--text);
+  font-size: var(--type-small);
+  line-height: 1.5;
+}
+.error-notice p {
+  margin: 0;
+}
+.error-title {
+  font-weight: 600;
+}
+.error-hint {
+  color: var(--muted);
+}
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.error-notice button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.error-details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.error-details pre {
+  max-height: 120px;
+  margin: 6px 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.composer-error.error-notice {
+  max-height: 40vh;
+  overflow-y: auto;
+}

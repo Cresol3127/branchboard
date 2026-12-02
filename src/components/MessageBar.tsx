@@ -1,3 +1,4 @@
+import { ErrorNotice } from './ErrorNotice';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { XYPosition } from '@xyflow/react';
 import { ArrowUp, GitBranch, GitMerge, MessageCircle, Square } from 'lucide-react';
@@ -281,7 +282,13 @@ export function MessageBar({
             Remove old input limit
           </button>
         )}
-        {node?.data.error && <p className="composer-error error">{node.data.error}</p>}
+        {node?.data.error && (
+          <ErrorNotice
+            className="composer-error"
+            error={node.data.error}
+            onRetry={streaming ? undefined : () => void state.generate(node.id)}
+          />
+        )}
       </div>
     </section>
   );

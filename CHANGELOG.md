@@ -6,6 +6,8 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Failed model calls show a plain sentence and a next step (Retry, Open Models) in the card and the
+  message bar. The provider's own text moved behind a collapsed Details with a Copy button.
 - A half-written message now follows you: when Branch or picking another card changes where it will
   go, the text moves along unless that card already has its own draft. Drafts also survive a reload
   on this device.
