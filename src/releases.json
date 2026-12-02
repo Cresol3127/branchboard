@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.19.0",
+    "items": [
+      "Select text in questions and answers by dragging across it, then copy it.",
+      "Move a card with the new handle in its bottom-right corner.",
+      "Clearer type scale: larger answers, headings, code and tables."
+    ]
+  },
+  {
     "version": "1.18.1",
     "items": [
       "Fix the Test model button overlapping text in the Models panel.",

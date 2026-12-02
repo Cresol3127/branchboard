@@ -15,12 +15,27 @@ const bullets = (body) =>
 try {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'branchboard-build' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=100`, {
-    headers,
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-  const releases = (await response.json())
+  const get = async (path) => {
+    const response = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+      headers,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+    return response.json();
+  };
+  const { version: building } = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  // The list endpoint can lag behind a release made minutes ago, so also ask for the latest
+  // release and the one that matches this build's version; those answer immediately.
+  const [list, latest, own] = await Promise.all([
+    get('releases?per_page=100'),
+    get('releases/latest').catch(() => null),
+    get(`releases/tags/v${building}`).catch(() => null),
+  ]);
+  const byTag = new Map();
+  for (const release of [...list, latest, own]) if (release) byTag.set(release.tag_name, release);
+  const releases = [...byTag.values()]
     .filter((release) => !release.draft && !release.prerelease)
     .map((release) => ({
       version: release.tag_name.replace(/^v/, ''),
