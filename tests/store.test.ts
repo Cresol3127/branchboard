@@ -1684,3 +1684,51 @@ describe('drafts follow the person', () => {
     expect(JSON.stringify(store.workspaceBackup())).not.toContain('doomed');
   });
 });
+
+describe('importing cards into the open canvas', () => {
+  const backupBoard = () => ({
+    id: 'src',
+    name: 'Exported',
+    updatedAt: 1,
+    nodes: [
+      {
+        id: 'p',
+        type: 'chat',
+        position: { x: 0, y: 0 },
+        data: { title: 'P', note: '', color: 'sage', messages: [] },
+      },
+      {
+        id: 'q',
+        type: 'chat',
+        position: { x: 0, y: 400 },
+        data: { title: 'Q', note: '', color: 'sage', messages: [] },
+      },
+    ],
+    edges: [{ id: 'pq', source: 'p', target: 'q' }],
+  });
+  it('adds them beside the existing cards with fresh ids, selected, as one undo step', () => {
+    const s = store.useStore.getState();
+    const existing = s.addNode('chat', { x: 0, y: 0 });
+    store.useStore.setState({ past: [], future: [] });
+    const added = store.useStore.getState().importIntoBoard(backupBoard());
+    expect(added).toBe(2);
+    const nodes = board().nodes;
+    expect(nodes).toHaveLength(3);
+    expect(nodes.find((n) => n.id === 'p')).toBeUndefined();
+    const fresh = nodes.filter((n) => n.id !== existing);
+    expect(fresh.every((n) => n.selected)).toBe(true);
+    expect(nodes.find((n) => n.id === existing)!.selected).toBe(false);
+    expect(Math.min(...fresh.map((n) => n.position.x))).toBeGreaterThan(
+      nodes.find((n) => n.id === existing)!.position.x + 300,
+    );
+    expect(board().edges).toHaveLength(1);
+    expect(store.useStore.getState().past).toHaveLength(1);
+    store.useStore.getState().undo();
+    expect(board().nodes).toHaveLength(1);
+    expect(board().edges).toHaveLength(0);
+  });
+  it('rejects an invalid backup without changing the canvas', () => {
+    expect(() => store.useStore.getState().importIntoBoard({ nodes: 'nope' })).toThrow();
+    expect(board().nodes).toHaveLength(0);
+  });
+});

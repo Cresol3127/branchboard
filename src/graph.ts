@@ -315,3 +315,54 @@ export function contextCardCount(from: string[], nodes: BoardNode[], edges: Edge
   }
   return count;
 }
+
+/** Every card connected to `startId` through connections in either direction: its whole tree. */
+export function treeNodeIds(nodes: BoardNode[], edges: Edge[], startId: string): Set<string> {
+  const known = new Set(nodes.map((n) => n.id));
+  const seen = new Set<string>();
+  if (!known.has(startId)) return seen;
+  const queue = [startId];
+  while (queue.length) {
+    const id = queue.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const e of edges) {
+      if (e.source === id && known.has(e.target)) queue.push(e.target);
+      if (e.target === id && known.has(e.source)) queue.push(e.source);
+    }
+  }
+  return seen;
+}
+
+/**
+ * A standalone board holding only `ids`: the connections between them, groups whose parent is
+ * not included stand on their own at their world position, and context choices pointing at
+ * cards that were left out are dropped. Selection and drag state is not exported.
+ */
+export function selectionBoard<B extends { name: string; nodes: BoardNode[]; edges: Edge[] }>(
+  board: B,
+  ids: Set<string>,
+): B {
+  const chosen = board.nodes.filter((n) => ids.has(n.id));
+  const keep = (list?: string[]) => list?.filter((id) => ids.has(id));
+  const { annotations: _annotations, ...rest } = board as B & { annotations?: unknown };
+  return {
+    ...(rest as unknown as B),
+    name: `${board.name} (selection)`.slice(0, 200),
+    nodes: chosen.map((n) => {
+      const { selected: _selected, dragging: _dragging, ...node } = n;
+      const orphan = node.parentId && !ids.has(node.parentId);
+      const data = { ...node.data };
+      if (data.contextInclude) data.contextInclude = keep(data.contextInclude);
+      if (data.contextExclude) data.contextExclude = keep(data.contextExclude);
+      return {
+        ...node,
+        ...(orphan ? { parentId: undefined, position: absolutePosition(n, board.nodes) } : {}),
+        data,
+      } as BoardNode;
+    }),
+    edges: board.edges
+      .filter((e) => ids.has(e.source) && ids.has(e.target))
+      .map(({ selected: _selected, ...edge }) => edge as Edge),
+  };
+}

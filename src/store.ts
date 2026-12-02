@@ -447,6 +447,8 @@ type State = {
   redo: () => void;
   layout: () => void;
   importBoard: (input: unknown) => void;
+  /** Add a board backup's cards to the open canvas as one undo step; returns how many were added. */
+  importIntoBoard: (input: unknown) => number;
   importWorkspace: (input: unknown) => void;
   /** Hosted sync: replace boards/organization with the reconciled server state. */
   applySyncedWorkspace: (next: {
@@ -1762,6 +1764,46 @@ export const useStore = create<State>((set, get) => {
         storageError: '',
         historyTarget: null,
       }));
+    },
+    importIntoBoard: (input) => {
+      const incoming = copyBoard(validateBoard(input));
+      if (!incoming.nodes.length) return 0;
+      const target = currentBoard(get());
+      const roots = incoming.nodes.filter((n) => !n.parentId);
+      const boxes = (nodes: BoardNode[], all: BoardNode[]) =>
+        nodes.map((n) => ({
+          ...absolutePosition(n, all),
+          right: absolutePosition(n, all).x + (Number(n.style?.width) || CHAT_SIZE.width),
+        }));
+      const existing = boxes(
+        target.nodes.filter((n) => n.type !== 'group'),
+        target.nodes,
+      );
+      const imported = boxes(roots, incoming.nodes);
+      // Put the block to the right of everything already here, tops aligned.
+      const dx = existing.length
+        ? Math.max(...existing.map((r) => r.right)) + 120 - Math.min(...imported.map((r) => r.x))
+        : 0;
+      const dy = existing.length
+        ? Math.min(...existing.map((r) => r.y)) - Math.min(...imported.map((r) => r.y))
+        : 0;
+      checkpoint();
+      const added = incoming.nodes.map((n) => ({
+        ...n,
+        selected: true,
+        ...(n.parentId ? {} : { position: { x: n.position.x + dx, y: n.position.y + dy } }),
+      }));
+      mutate((b) => ({
+        ...b,
+        nodes: [...b.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...added],
+        edges: [...b.edges, ...incoming.edges],
+      }));
+      const first = added.find((n) => !n.parentId) ?? added[0];
+      set({
+        toast: `Added ${added.length} ${added.length === 1 ? 'card' : 'cards'} to this canvas.`,
+        historyTarget: { boardId: target.id, nodeId: first.id, focus: false, reveal: true },
+      });
+      return added.length;
     },
     applySyncedWorkspace: ({ boards, currentId, organization }) => {
       if (!boards.length) return;

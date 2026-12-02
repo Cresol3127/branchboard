@@ -223,6 +223,10 @@ test('exports and imports a portable board backup', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('My first canvas.json');
   const path = await download.path();
   await page.locator('input[type=file]').setInputFiles(path!);
+  await page
+    .getByRole('region', { name: 'Import board backup' })
+    .getByRole('button', { name: 'As a new canvas' })
+    .click();
   await expect(page.getByRole('status').filter({ hasText: 'Board imported.' })).toBeVisible();
   await expect(page.locator('.react-flow__node')).toHaveCount(3);
   await page.getByRole('textbox', { name: 'Canvas name' }).fill('Imported thoughts');
