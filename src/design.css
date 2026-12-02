@@ -1426,3 +1426,52 @@ body[data-offline] .canvas-area :is(.board-tools, .token-island, .annotation-pan
 .react-flow__node.dragging .card-grip {
   cursor: grabbing;
 }
+
+/* Resize: the bottom-right corner of every chat and note card is a round button, always
+   visible like the move handle. The other edges and corners appear only on a selected card. */
+.react-flow__node:not(.selected)
+  :is(.chat-node, .note-node)
+  .react-flow__resize-control:not(.bottom.right) {
+  display: none;
+}
+:is(.chat-node, .note-node) .react-flow__resize-control.handle.bottom.right {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  /* Straddle the corner: 14px of the circle sits inside the card, and the row's right
+     padding keeps the move handle clear of it. */
+  inset: auto -12px -12px auto;
+  transform: none;
+  translate: none;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+  color: var(--md-sys-color-on-surface-variant, var(--muted));
+  z-index: 3;
+}
+:is(.chat-node, .note-node) .react-flow__resize-control.handle.bottom.right:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface, var(--text)) 8%,
+    var(--elevation-bar)
+  );
+  color: var(--md-sys-color-on-surface, var(--text));
+}
+:is(.chat-node, .note-node) .react-flow__resize-control.handle.bottom.right::after {
+  inset: auto;
+  position: static;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  opacity: 1;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 11 5 5 11 5'/%3E%3Cpolyline points='19 13 19 19 13 19'/%3E%3Cline x1='5' x2='19' y1='5' y2='19'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+/* Leave room beside the corner button so the move handle never sits under it. */
+:is(.chat-node, .note-node) .node-bottom-actions {
+  padding-right: 16px;
+}
