@@ -61,7 +61,8 @@ describe('board sync reconcile', () => {
 
   it('keeps both sides of a conflict: remote in place, local as a new copy', () => {
     const base = board('a', 'Base');
-    const mine = board('a', 'Mine');
+    const card = { id: 'n', type: 'note' as const, position: { x: 0, y: 0 }, data: {} } as never;
+    const mine = board('a', 'Mine', { nodes: [card] });
     const theirs = board('a', 'Theirs');
     const plan = reconcile(
       [mine],
@@ -70,10 +71,23 @@ describe('board sync reconcile', () => {
       makeId,
     );
     expect(plan.conflicts).toBe(1);
+    expect(plan.conflictList).toEqual([{ id: 'a', copyId: plan.boards[1].id }]);
     expect(plan.boards[0]).toEqual(theirs);
     expect(plan.boards[1].name).toBe('Mine (conflict copy)');
     expect(plan.boards[1].id).not.toBe('a');
     expect(plan.pushes).toEqual([{ board: plan.boards[1], revision: null }]);
+  });
+
+  it('takes the server version of an empty local canvas instead of making a copy', () => {
+    const plan = reconcile(
+      [board('a', 'Fresh default')],
+      [{ id: 'a', data: board('a', 'Real work'), revision: 9, position: 0 }],
+      known([board('a', 'Old'), 8]),
+      makeId,
+    );
+    expect(plan.conflicts).toBe(0);
+    expect(plan.boards.map((b) => b.name)).toEqual(['Real work']);
+    expect(plan.pushes).toEqual([]);
   });
 
   it('deletes remotely what was deleted here, and locally what was deleted elsewhere', () => {

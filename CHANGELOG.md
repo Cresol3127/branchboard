@@ -6,6 +6,10 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- Sync conflicts now open a screen after sign-in listing each canvas changed on two devices, with
+  Use this device, Use other device and Keep both. Empty canvases no longer create conflict copies.
+- Phone layout: a small token pill beside the board tools that opens as a sheet, a one-row message
+  bar routing line, and canvas rows that stay inside the sidebar.
 - The Token usage island is back to its purpose, comparing linear and branched chats: it only
   appears on canvases with a conversation that branches or merges, and shows that conversation's
   savings.
