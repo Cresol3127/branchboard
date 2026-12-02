@@ -55,9 +55,19 @@
   display: none !important;
 }
 
+/* The drag offset is an inline style, so the layout must win over it. The island sits below
+   the board tools instead of under them: on phones, and whenever the canvas is too narrow
+   (a docked panel) for both side by side. */
+.token-island[data-under-tools='true'] {
+  left: 12px !important;
+  right: 12px !important;
+  translate: none;
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+  top: 72px !important;
+}
 @media (max-width: 768px) {
-  /* The drag offset is an inline style, so the phone layout must win over it. It sits below
-     the board tools instead of under them. */
   .token-island {
     left: 12px !important;
     right: 12px !important;
@@ -1099,6 +1109,7 @@ html[data-window-interacting='true'] *::after {
   z-index: 1;
 }
 .workspace-panel-content .model-test .provider-actions {
+  position: static;
   background: transparent;
   padding: 0;
 }
