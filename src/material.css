@@ -986,7 +986,6 @@ input[type='file']::file-selector-button:hover {
 }
 /* In a narrow sidebar the version has no room beside the wordmark and wraps below it. */
 .brand-row .version-link {
-  margin-left: 4px;
   white-space: nowrap;
 }
 .version-link {
