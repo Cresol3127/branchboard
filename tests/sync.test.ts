@@ -188,10 +188,16 @@ describe('Supabase migrations (RLS assumptions)', () => {
   it('keeps only ciphertext for keys and pins function search paths', () => {
     expect(sql).not.toMatch(/api_?key\s+text/i);
     expect(sql).toMatch(/secret text not null/);
+    // The abuse limits are triggers, so they also hold for direct REST writes.
+    for (const name of ['boards_limit', 'boards_limit_writes', 'stream_leases_limit'])
+      expect(sql).toContain(`create trigger ${name}`);
+    expect(sql).toContain('create table private.write_counters');
     for (const fn of sql.match(/create function [\s\S]*?\$\$;/g) ?? []) {
       expect(fn).toContain("set search_path = ''");
-      // Only the cron-only guest cleanup needs definer rights (it deletes auth users).
-      if (fn.includes('security definer')) expect(fn).toContain('delete_idle_guests');
+      // Only the cron-only guest cleanup (it deletes auth users) and the write counter (it
+      // updates a table users cannot reach) need definer rights.
+      if (fn.includes('security definer'))
+        expect(fn).toMatch(/delete_idle_guests|private\.limit_writes/);
     }
   });
 });
