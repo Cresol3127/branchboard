@@ -69,6 +69,7 @@ import { TokenComparison } from './components/TokenComparison';
 import { edgeTypes } from './components/CenterEdge';
 import { composerTarget } from './composer';
 import { useModelDiscovery } from './components/useModelDiscovery';
+import { appVersion } from './version';
 import { Help, ModelsPanel, SettingsPanel } from './components/Settings';
 import { Tour } from './components/Tour';
 import { markTourSeen, tourSeen } from './tour';
@@ -145,6 +146,7 @@ function Workspace() {
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
   // One launcher for commands, navigation and saved-content search (null when closed).
   const [launcher, setLauncher] = useState<LauncherScope | null>(null);
+  const [helpTab, setHelpTab] = useState<'start' | 'new'>('start');
   const [help, setHelp] = useState(false),
     [grid, setGrid] = useState(false),
     [minimap, setMinimap] = useState(false);
@@ -693,6 +695,10 @@ function Workspace() {
     if (entry) closeWorkspacePanel(entry.id);
     else open();
   };
+  const openHelp = (tab: 'start' | 'new' = 'start') => {
+    setHelpTab(tab);
+    setHelp(true);
+  };
   const openModels = () => {
     useStore.setState({ modelsOpen: true });
     focusPanel('models');
@@ -793,7 +799,7 @@ function Workspace() {
     { label: 'Models', run: openModels },
     { label: 'Settings', run: openSettings },
     { label: 'Create a color palette', run: createPalette },
-    { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => setHelp(true)) },
+    { label: 'Keyboard shortcuts & help', run: () => openPanel('help', () => openHelp()) },
     { label: 'Take the tour', run: () => setTourOpen(true) },
     { label: 'Create a sample canvas', run: state.addSampleBoard },
     { label: 'Export board backup (JSON)', run: exportJSON },
@@ -966,14 +972,25 @@ function Workspace() {
           aria-label="Projects and boards"
           role={phone && drawerOpen ? 'dialog' : undefined}
         >
-          <a href="/" className="brand" aria-label="Branchboard home">
-            <span className="brand-mark">
-              <GitBranch size={22} />
-            </span>
-            <span>
-              branchboard<span className="brand-dot">.</span>
-            </span>
-          </a>
+          <div className="brand-row">
+            <a href="/" className="brand" aria-label="Branchboard home">
+              <span className="brand-mark">
+                <GitBranch size={22} />
+              </span>
+              <span>
+                branchboard<span className="brand-dot">.</span>
+              </span>
+            </a>
+            <button
+              type="button"
+              className="version-link"
+              aria-label={`Version ${appVersion}, see what's new`}
+              title="What's new"
+              onClick={() => togglePanel('help', () => openPanel('help', () => openHelp('new')))}
+            >
+              v{appVersion}
+            </button>
+          </div>
           <button
             className="board-link new-board"
             aria-label="New board"
@@ -1016,7 +1033,7 @@ function Workspace() {
             <button
               aria-label="Tips & shortcuts"
               title="Tips & shortcuts"
-              onClick={() => togglePanel('help', () => openPanel('help', () => setHelp(true)))}
+              onClick={() => togglePanel('help', () => openPanel('help', () => openHelp()))}
             >
               <HelpCircle size={17} />
               <span>Tips & shortcuts</span>
@@ -1519,6 +1536,7 @@ function Workspace() {
       <Presence>
         {help && (
           <Help
+            initialTab={helpTab}
             onClose={() => setHelp(false)}
             onTour={() => {
               setHelp(false);

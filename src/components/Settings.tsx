@@ -18,6 +18,8 @@ import {
   hasPublicCatalog,
 } from '../modelCatalog';
 import { apiFetch } from '../api';
+import { releases } from '../releases';
+import { appVersion } from '../version';
 import { ProviderIcon } from './ProviderIcon';
 import { hostedMode } from '../hostedMode';
 
@@ -499,15 +501,17 @@ function ProviderSettings({ provider }: { provider: PublicProvider }) {
 }
 
 export function Help({
+  initialTab = 'start',
   onClose,
   onTour,
   onPalette,
 }: {
+  initialTab?: 'start' | 'new';
   onClose: () => void;
   onTour?: () => void;
   onPalette?: () => void;
 }) {
-  const [tab, setTab] = useState<'start' | 'shortcuts'>('start');
+  const [tab, setTab] = useState<'start' | 'shortcuts' | 'new'>(initialTab);
   const [query, setQuery] = useState('');
   const groups = [
     {
@@ -553,19 +557,19 @@ export function Help({
         onKeyDown={(event) => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
+          const order = ['start', 'shortcuts', 'new'] as const;
+          const at = order.indexOf(tab);
           const next =
             event.key === 'Home'
-              ? 'start'
+              ? order[0]
               : event.key === 'End'
-                ? 'shortcuts'
-                : tab === 'start'
-                  ? 'shortcuts'
-                  : 'start';
+                ? order[order.length - 1]
+                : order[(at + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
           setTab(next);
           document.getElementById(`help-tab-${next}`)?.focus();
         }}
       >
-        {(['start', 'shortcuts'] as const).map((id) => (
+        {(['start', 'shortcuts', 'new'] as const).map((id) => (
           <button
             type="button"
             key={id}
@@ -576,7 +580,11 @@ export function Help({
             tabIndex={tab === id ? 0 : -1}
             onClick={() => setTab(id)}
           >
-            {id === 'start' ? 'Getting started' : 'Keyboard shortcuts'}
+            {id === 'start'
+              ? 'Getting started'
+              : id === 'shortcuts'
+                ? 'Keyboard shortcuts'
+                : "What's new"}
           </button>
         ))}
       </div>
@@ -708,6 +716,22 @@ export function Help({
               Canvases are saved in this browser. Export a workspace backup before changing browsers
               or origins.
             </p>
+          </div>
+        ) : tab === 'new' ? (
+          <div className="help-changelog">
+            {releases.map((release) => (
+              <section key={release.version}>
+                <h3>
+                  v{release.version}
+                  {release.version === appVersion && <em>Current</em>}
+                </h3>
+                <ul>
+                  {release.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         ) : (
           <>

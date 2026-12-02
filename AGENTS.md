@@ -72,6 +72,7 @@ src/
   tokenComparison.ts    Token usage and branching-savings analysis
   mergeBasket.ts        Merge-by-marking state
   sampleCanvas.ts       The sample canvas
+  releases.ts, version.ts  Release notes for Help → What's new; app version from package.json
   errorMessage.ts       Plain-language model errors
   connection.ts         Online/offline state
   modelGeneration.ts    Which models count as latest chat models
@@ -312,6 +313,7 @@ Do **not** call a feature done until the screenshots look right.
 
 ## Before you say you are done
 
+- [ ] Shipping a release: bump `version` in `package.json` and add the matching top entry in `src/releases.ts` (`tests/releases.test.ts` checks it).
 - [ ] `npm run build` passes with no TypeScript errors.
 - [ ] `npm test` passes.
 - [ ] `npm run test:e2e` passes (graph, saving, streaming or interaction changes always need it).
