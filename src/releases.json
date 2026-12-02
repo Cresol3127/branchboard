@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.18.1",
+    "items": [
+      "Fix the Test model button overlapping text in the Models panel.",
+      "Fix the token usage pill covering the toolbar when a panel is docked.",
+      "Fix the version label colliding with the sidebar toggle in narrow sidebars."
+    ]
+  },
+  {
     "version": "1.18.0",
     "items": [
       "The version shows next to the logo in the sidebar.",
