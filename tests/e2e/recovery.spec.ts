@@ -36,6 +36,16 @@ async function importJSON(page: Page, value: unknown) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(value)),
   });
+  // A board backup asks where it should go once a canvas is open; these tests want a new one.
+  const choice = page.getByRole('region', { name: 'Import board backup' });
+  if (
+    await choice.waitFor({ timeout: 1500 }).then(
+      () => true,
+      () => false,
+    )
+  ) {
+    await choice.getByRole('button', { name: 'As a new canvas' }).click();
+  }
 }
 async function openBackups(page: Page) {
   await command(page, 'Backups & snapshots');

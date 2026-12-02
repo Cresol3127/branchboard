@@ -16,11 +16,12 @@ import {
   MessageCircle,
   StickyNote,
   Folder,
+  Network,
   Trash2,
 } from 'lucide-react';
 import { currentBoard, useStore } from '../store';
 import { ErrorNotice } from './ErrorNotice';
-import { canConnect, cardPosition } from '../graph';
+import { canConnect, cardPosition, treeNodeIds } from '../graph';
 import { nodeLabel } from '../nodeLabel';
 import type { BoardNode } from '../types';
 import { IconButton, Menu } from './ui';
@@ -496,6 +497,23 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                 <GitMerge size={18} /> {marked ? 'Unmark for merge' : 'Mark for merge'}
               </button>
             )}
+            <button
+              role="menuitem"
+              onClick={() => {
+                const board = currentBoard(useStore.getState());
+                const ids = treeNodeIds(board.nodes, board.edges, id);
+                useStore.getState().nodesChange(
+                  board.nodes.map((n) => ({
+                    type: 'select' as const,
+                    id: n.id,
+                    selected: ids.has(n.id),
+                  })),
+                );
+                setMenu(null);
+              }}
+            >
+              <Network size={18} /> Select whole tree
+            </button>
             {mergeable && (
               <button role="menuitem" onClick={mergeSelectedParents}>
                 <GitMerge size={18} /> Merge selected parents

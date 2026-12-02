@@ -6,6 +6,10 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- You can export just the cards you selected (Export in the selection bar, or "Export selection
+  (JSON)" in search). "Select whole tree" on a card menu selects everything connected to it. When
+  you import a board backup into an open canvas you now choose "Add to this canvas" (placed clear
+  of existing cards, one undo step) or "As a new canvas".
 - BranchBoard now tells you when you are offline (and when you are back) and still opens from your
   device after a reload. Signed-in accounts open their local canvases offline and sync when the
   connection returns.

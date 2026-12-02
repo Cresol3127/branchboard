@@ -55,7 +55,7 @@ import {
   MessageSquarePlus,
   Scan,
 } from 'lucide-react';
-import { absolutePosition, canConnect } from './graph';
+import { absolutePosition, canConnect, selectionBoard } from './graph';
 import { edgeFamilyColors, nodeFamilyColors } from './families';
 import { nodeLabel } from './nodeLabel';
 import { closeWorkspacePanel, useWorkspacePanels, type PanelKind } from './workspacePanels';
@@ -96,6 +96,7 @@ import { AccountMenu } from './components/AccountMenu';
 import { AuthSplash, SignIn } from './components/SignIn';
 import { SyncConflicts } from './components/SyncConflicts';
 import { ConnectionNotice } from './components/ConnectionNotice';
+import { ImportBoardChoice } from './components/ImportBoardChoice';
 import { MergeBasket } from './components/MergeBasket';
 import { hostedMode } from './hostedMode';
 import { decideMerge, startGuest, startSync, stopSync, useSync } from './sync';
@@ -136,6 +137,7 @@ function Workspace() {
   const hasSelection = board.nodes.some((n) => n.selected);
   const panelState = useWorkspacePanels();
   const [toolsExpanded, setToolsExpanded] = useState(false);
+  const [pendingBoard, setPendingBoard] = useState<unknown>(null);
   const hasDeletion = hasSelection || board.edges.some((e) => e.selected);
   const generating = Object.values(state.streaming).some(Boolean);
   const canUndo = Boolean(state.past.length) && !generating;
@@ -583,6 +585,20 @@ function Workspace() {
       'application/json',
     );
   };
+  /** Export only the selected cards (and the connections between them) as a normal board backup. */
+  const exportSelection = () => {
+    const ids = new Set(board.nodes.filter((n) => n.selected).map((n) => n.id));
+    if (!ids.size) return;
+    const part = selectionBoard(board, ids);
+    download(
+      `${part.name}.json`,
+      JSON.stringify({ version: 1, board: part }, null, 2),
+      'application/json',
+    );
+    useStore.setState({
+      toast: `Exported ${ids.size} ${ids.size === 1 ? 'card' : 'cards'}. Import them into any canvas.`,
+    });
+  };
   const exportMarkdown = () =>
     download(
       `${board.name || 'Untitled canvas'}.md`,
@@ -781,6 +797,7 @@ function Workspace() {
     { label: 'Take the tour', run: () => setTourOpen(true) },
     { label: 'Create a sample canvas', run: state.addSampleBoard },
     { label: 'Export board backup (JSON)', run: exportJSON },
+    ...(selectedParents.length ? [{ label: 'Export selection (JSON)', run: exportSelection }] : []),
     {
       label: 'Backups & snapshots',
       run: () => openPanel('backups', () => setBackups(true)),
@@ -1244,6 +1261,10 @@ function Workspace() {
                       Merge
                     </button>
                   )}
+                  <button type="button" onClick={exportSelection}>
+                    <ArrowDownToLine size={16} aria-hidden="true" />
+                    Export
+                  </button>
                   <button type="button" onClick={removeSelection}>
                     <Trash2 size={16} aria-hidden="true" />
                     Delete {selectedParents.length} cards
@@ -1457,6 +1478,7 @@ function Workspace() {
             const value = JSON.parse(await chosen.text());
             if (value.version !== 1) throw new Error('Unsupported backup version.');
             if (value.kind === 'workspace') state.importWorkspace(value);
+            else if (board.nodes.length || state.boards.length > 0) setPendingBoard(value.board);
             else state.importBoard(value.board);
           } catch (error) {
             useStore.setState({ toast: error instanceof Error ? error.message : 'Import failed.' });
@@ -1465,6 +1487,11 @@ function Workspace() {
         }}
       />
       <Presence>{state.modelsOpen && <ModelsPanel />}</Presence>
+      <Presence>
+        {pendingBoard !== null && (
+          <ImportBoardChoice board={pendingBoard} onClose={() => setPendingBoard(null)} />
+        )}
+      </Presence>
       <Presence>
         {state.settingsOpen && <SettingsPanel theme={theme} onThemeChange={changeTheme} />}
       </Presence>
