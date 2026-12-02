@@ -243,7 +243,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
       }}
     >
       <NodeResizer
-        isVisible={selected && !data.collapsed}
+        isVisible={!data.collapsed && (type === 'group' ? selected : true)}
         minWidth={260}
         minHeight={type === 'group' ? 200 : type === 'chat' ? 320 : 180}
         onResizeStart={() => {
