@@ -2,8 +2,9 @@
 
 **A local-first canvas for AI conversations, shared context, notes, and research.**
 
-BranchBoard lets you organize conversations visually, branch or merge their context, and
-work with multiple AI providers from one workspace. Your boards are stored in your browser.
+BranchBoard lets you lay conversations out on a canvas, branch or merge their context, and
+work with several AI providers from one workspace. By default your boards live in your own
+browser; an optional hosted setup adds sign-in and sync across devices.
 
 ## Features
 
@@ -12,8 +13,15 @@ work with multiple AI providers from one workspace. Your boards are stored in yo
 - Organize chats and notes on an infinite canvas with automatic family-colored connections.
 - Dock, resize, float, snap, and maximize workspace panels.
 - Use Markdown notes, annotations, projects, search, and undo/redo.
-- Import conversations and export boards as JSON, Markdown, PNG, or PDF.
-- Choose per-conversation models and customize light and dark UI palettes.
+- Import conversations and export boards as JSON, Markdown, PNG, or PDF. Export just the
+  cards you selected (or a whole connected tree) and import a backup into the canvas you
+  have open.
+- Choose a model per conversation. The picker lists only the models your saved API key
+  can actually use.
+- Keep a half-written message while you switch cards or branch: the draft follows you.
+- Keep working offline. BranchBoard tells you when the connection drops and reopens from
+  your device.
+- Customize light and dark UI palettes.
 
 ## Screenshots
 
@@ -73,7 +81,20 @@ cards and saved messages and notes. Start with `>` to show only commands; use â†
 Ctrl+J/K to move and Enter to run.
 
 Right-click a canvas in the sidebar to favorite, move, or delete it. Keyboard users can press
-**Shift+F10**; touch users can long-press. Deletion requires confirmation.
+**Shift+F10**; touch users can long-press. Deleting a canvas is immediate, so keep a backup
+or snapshot of anything you would miss.
+
+### Drafts, errors and exports
+
+- A message you have started stays put. When you pick another card or branch, the text moves
+  to the new destination unless that card already has a draft of its own. Drafts are kept on
+  this device only and never end up in backups or sync.
+- If a model call fails, the card shows one plain sentence and a next step (for example Retry
+  or Open Models). The provider's original message is behind **Details**.
+- With cards selected, **Export** in the selection bar saves only those cards and the
+  connections between them. **Select whole tree** on a card's menu selects everything linked
+  to it. Importing a board backup into an open canvas lets you choose **Add to this canvas**
+  (one undo step) or **As a new canvas**.
 
 ## Production
 
@@ -85,14 +106,24 @@ npm start
 Open [http://127.0.0.1:3001](http://127.0.0.1:3001). Browser storage is tied to the exact
 origin, so export a workspace backup before changing ports or hostnames.
 
+## Hosted mode (optional)
+
+BranchBoard can also run on Vercel with Supabase for sign-in (Google, GitHub or guest) and
+sync between devices. If the same canvas changed on two devices, a screen after sign-in lists
+each conflict and lets you keep either version; nothing is overwritten silently. See
+[the deployment guide](docs/deploy-vercel-supabase.md). The offline shell is only built into
+production builds.
+
 ## Data and security
 
-Boards and preferences are stored in this browser, not synced to an account. Clearing site
-data can remove local work; export JSON backups for recovery. During generation, BranchBoard
-sends the selected conversation and its upstream context to the configured provider.
+In local mode, boards and preferences are stored in this browser and are not synced.
+Clearing site data can remove local work, so export JSON backups for anything important.
+During generation, BranchBoard sends the selected conversation and its upstream context to
+the provider you configured.
 
-BranchBoard is a single-user local application without authentication. Do not expose it
-publicly.
+The local server has no sign-in. It is meant for one person on a trusted machine, so do not
+expose it publicly. Hosted mode uses Supabase authentication and keeps provider keys on the
+server, never in the browser.
 
 ## Development
 
@@ -121,4 +152,4 @@ Thanks for building this together.
 
 This project has been licensed under MIT. For more details, see [`LICENSE`](LICENSE.md).
 
-**AI Usage Disclosure:** AI assisted with the coding; the project idea and it's direction are of the team's original work.
+**AI usage disclosure:** AI assisted with the coding. The project idea and its direction are the team's own work.
