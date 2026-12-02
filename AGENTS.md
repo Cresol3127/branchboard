@@ -1,167 +1,342 @@
-# Branchboard — contributor guide
+# BranchBoard: guide for coding agents
 
-## Scope and guardrails
+How to use this file: read **Golden rules**, **Commands** and **Project map** first. Then read only the section for the area you are changing. Rules use plain words: **must** and **never** are not optional.
 
-- Implement the working canvas/node/conversation core.
-- Release work is explicitly authorized by the owner: preserve original editions and artifacts, create a verified external backup before changes, and label redesigned editions with new versions and provenance. Never silently rewrite historical artifacts. Leave the pre-existing `data/` directory alone; it is not application storage.
-- Do not add placeholder AI, synthetic answers, nonfunctional controls, or hard-coded credentials. Deterministic AI fixtures belong only in tests.
-- Two modes. **Local** (default; `npm run dev`, `npm start`): a single-user, local-first app with no accounts. **Hosted** (`BRANCHBOARD_MODE=hosted` on the server, `VITE_BRANCHBOARD_MODE=hosted` in the build; Vercel + Supabase): Google/GitHub sign-in, per-user encrypted provider keys and per-user synced canvases. Local behaviour must never depend on hosted code paths. Deploy runbook: `docs/deploy-vercel-supabase.md`.
+## Golden rules
+
+1. **Never add fake AI.** No placeholder answers, no fake controls, no hard-coded keys. Fake AI replies belong only in tests.
+2. **Keep secrets on the server.** Never put a secret in the browser or in a `VITE_` variable. Never commit `.env`.
+3. **Local mode must never depend on hosted code.** Hosted mode (Vercel + Supabase) is optional.
+4. **Server imports end in `.js`.** Any server file reachable from `api/index.ts` must import like `from '../src/foo.js'`. A missing `.js` crashes the Vercel function with `ERR_MODULE_NOT_FOUND`. (`import type` lines are fine without it.)
+5. **Do not edit `releases/` or `data/`.** `releases/` holds preserved old editions. `data/` is not app storage. Never silently rewrite old release files.
+6. **Graph logic is pure.** Put pure graph functions in `src/graph.ts` and state changes in `src/store.ts`.
+7. **Call `checkpoint()` once before a user change** (or at the start of a drag, resize or edit). Never call it for every pointer move, keystroke or streaming token.
+8. **Use design tokens.** Take colors, radii, type sizes and shadows from `src/design.css`. Never invent a one-off value.
+9. **Never overwrite saved user data silently.** Show a warning. Show quota errors.
+10. **Test before saying done.** Run `npm run build`, `npm test` and `npm run test:e2e`. For UI work also do the screenshot check in **QA protocol**.
+11. **Never claim a live paid-provider check** unless you used a real key and a real request.
+
+## Commands
+
+```sh
+npm install
+npm run dev          # Vite on port 3000 + API on PORT (3001 by default)
+npm run build        # must pass with no TypeScript errors
+npm start            # serves dist + API; run npm run build first
+npm test             # Vitest
+npm run test:e2e     # Playwright; needs Chromium installed
+npm run format       # Prettier; skips releases/ and data/
+```
+
+- Playwright has two projects: `chromium` (local mode, port 3000) and `hosted` (a second Vite server on port 3100 with fake public Supabase values). `tests/e2e/hosted/fakeSupabase.ts` fakes Auth, PostgREST and `/api` inside the browser, so no real OAuth or network is used.
+- Server auth is tested in `tests/hosted.test.ts` with locally signed JWTs.
+- E2E AI answers are fixed route fixtures. HTTP tests check the real streaming protocol against a local fake provider.
+- Keep `.env`, `node_modules`, `dist` and test output out of git. Respect `.gitignore`.
+- After a hosted deploy, `/api/providers` must answer `401` with `{ "code": "signed_out" }`. A `500` means the function crashed (check the `.js` import rule).
+
+## Two modes
+
+|          | Local (default)             | Hosted                                                                                  |
+| -------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| Start    | `npm run dev`, `npm start`  | `BRANCHBOARD_MODE=hosted` on the server and `VITE_BRANCHBOARD_MODE=hosted` in the build |
+| Users    | One person, no accounts     | Google/GitHub sign-in, guests                                                           |
+| Keys     | Local server file or `.env` | Encrypted per user in Supabase                                                          |
+| Canvases | In the browser              | Synced per user                                                                         |
+
+Deploy guide: `docs/deploy-vercel-supabase.md`.
 
 ## Stack
 
-- React 19, strict TypeScript, Vite 7; Node.js 22.12+.
-- `@xyflow/react` for canvas coordinates, drag/selection, handles/edges, resizing, grid and minimap.
-- Zustand for the workspace, node actions, streaming state and undo/redo.
-- Express 5 + native `fetch`/AbortController for streaming provider adapters. `tsx` runs TypeScript in development; esbuild bundles the production server, which runs directly in Node. `concurrently` runs both dev processes.
-- `react-markdown` + `remark-gfm` for rendered assistant text (no raw HTML), Lucide icons, CSS, locally bundled Google Sans Flex Variable (OFL) with Roboto Variable as fallback.
-- Vitest for pure/store/HTTP tests; Playwright for actual Chromium interactions.
+- React 19, strict TypeScript, Vite 7, Node.js 22.12+.
+- `@xyflow/react` for canvas coordinates, dragging, selection, edges, resizing, grid and minimap.
+- Zustand for workspace state, node actions, streaming state and undo/redo.
+- Express 5 with native `fetch` and `AbortController` for streaming provider adapters. `tsx` runs TypeScript in development. esbuild bundles the production server. `concurrently` runs both dev processes.
+- `react-markdown` + `remark-gfm` for answers (no raw HTML), Lucide icons, plain CSS, Google Sans Flex Variable (bundled locally) with Roboto Variable as fallback.
+- Vitest for pure, store and HTTP tests. Playwright for real Chromium tests.
 
-## Directory structure
+## Project map
 
 ```text
 src/
   main.tsx              React entry and stylesheet imports
-  App.tsx               Workspace shell, sidebar, React Flow canvas, tools, shortcuts, import/export
-  types.ts              Message, NodeData, BoardNode and Board contracts
-  graph.ts              Cycle checks, context traversal, coordinates, layout (pure functions)
-  families.ts           Conversation-family assignment and edge color mapping
-  theme.ts              Material color roles generated from the sage-green seed
-  store.ts              Workspace actions, history snapshots, generation, autosave, import validation
-  styles.css            Interaction geometry and baseline component styles
-  material.css          Material semantic roles and responsive presentation
-  workspace.css         Window frames, snapping, quiet cards and measured canvas tools
-  motion.ts / motion.css Material 3 Expressive spatial/effects tokens and presentation-only transitions
-  launcher.css          Unified launcher (commands, navigation and saved-content search)
-  popups.css            Shared popup surface for menus, the model picker, launcher and dialogs
-  design.css            Design tokens and rules (loaded last): elevation, shape, type, fields, focus
-  composer.ts           Message-bar targeting: new, chat, branch (one question per card) and merge-and-ask
-  edgeGeometry.ts       Centre-to-centre connection segment clipped to both card borders
-  search.ts             Literal local search over titles, messages and notes
-  tokenComparison.ts    Token usage and branching-savings analysis for the token island
-  workspacePanels.ts    Multi-window registry, dock/snap/maximize behavior and layout persistence
-  windowGeometry.ts     Pure desk-relative window move, resize, snap and bounds geometry
-  components/
-    Nodes.tsx           Chat/note cards, legacy groups, card actions and contextual menu
-    ChatContent.tsx     Question header, answer markdown (code blocks, tables) and legacy thread
-    Settings.tsx        Models/testing, workspace preferences and Help panel bodies
-    ui.tsx              Persistent panel frames, transient Modal, anchored menus/buttons
-    Launcher.tsx        One launcher: actions, canvases, cards and messages/notes; ">" for commands
-    CenterEdge.tsx      Render-only `center` edge type used for every connection
-    MessageBar.tsx      The composer: routing, branching/merging labels, model choice and send
-    TokenComparison.tsx Collapsible token island for selections
-    ConnectModal.tsx    Explicit, DAG-validated card connections from the node menu
-  auth.ts / api.ts      Hosted: Supabase client and session state; apiFetch adds the access token
-  sync.ts / syncCore.ts Hosted: canvas sync with Supabase; pure three-way reconcile
+  App.tsx               Workspace shell, sidebar, canvas, tools, shortcuts, import/export
+  types.ts              Message, NodeData, BoardNode and Board types
+  graph.ts              Cycle checks, context traversal, coordinates, layout (pure)
+  families.ts           Conversation families and edge colors
+  theme.ts              Material color roles from the sage-green seed
+  palettes.ts           Built-in and custom UI palettes
+  store.ts              Workspace actions, history, generation, autosave, import checks
+  composer.ts           Message-bar targets: new, chat, branch, merge-and-ask; drafts
+  edgeGeometry.ts       Connection curves clipped to card borders
+  search.ts             Local search over titles, messages and notes
+  tokenComparison.ts    Token usage and branching-savings analysis
+  mergeBasket.ts        Merge-by-marking state
+  sampleCanvas.ts       The sample canvas
+  errorMessage.ts       Plain-language model errors
+  connection.ts         Online/offline state
+  modelGeneration.ts    Which models count as latest chat models
+  workspacePanels.ts    Window registry, dock/snap/maximize, saved layout
+  windowGeometry.ts     Pure window move/resize/snap math
+  motion.ts             Motion tokens
+  styles.css, material.css, workspace.css, motion.css, launcher.css, popups.css
+  design.css            Design tokens and rules. Loads last.
+  components/           Nodes, ChatContent, Settings, ui, Launcher, CenterEdge, MessageBar,
+                        TokenComparison, ConnectModal, MergeBasket, CanvasGroups, ErrorNotice,
+                        ConnectionNotice, ErrorPages, Tour, ...
+  Hosted only:
+  auth.ts, api.ts       Supabase session; apiFetch adds the access token
+  sync.ts, syncCore.ts  Canvas sync; pure three-way reconcile
   hostedMode.ts         Build-time mode flags (public VITE_ values only)
-  supabase.types.ts     Generated database types (regenerate after migrations)
-  components/SignIn.tsx, AccountMenu.tsx  Hosted sign-in screen and header account menu
+  supabase.types.ts     Generated DB types (regenerate after migrations)
+  components/SignIn.tsx, AccountMenu.tsx, AccountPanel.tsx
 server/
   index.ts              Listener for npm run dev / npm start
-  config.ts             Mode selection and app options from the environment
-  app.ts                createApp factory, config/chat API, security, auth guard, static serving
-  auth.ts               Supabase JWT verification (JWKS) and Bearer parsing
-  hosted.ts             Hosted services: per-user credential store, stream leases, Vercel hosts
+  config.ts             Mode and options from the environment
+  app.ts                createApp: config/chat API, security, auth guard, static files
+  providers.ts          Provider adapters
+  modelCatalog.ts       Public model catalog
+  stream.ts             Shared UTF-8/SSE parser (also used by the browser)
+  Hosted only:
+  auth.ts               Supabase JWT check (JWKS) and Bearer parsing
+  hosted.ts             Per-user key store, stream leases, Vercel hosts
   secrets.ts            AES-256-GCM sealing of provider keys
-  egress.ts             Public-HTTPS endpoint guard (SSRF) for hosted mode
-  stream.ts             Shared incremental UTF-8/SSE parser (also used by browser)
-api/index.ts            Vercel Function entry (the same Express app in hosted mode)
-supabase/migrations/    Hosted database schema, RLS policies and lease function
-vercel.json             Vite build, /api rewrite, function duration/cancellation, region
-tests/
-  graph.test.ts         Context merging, DAG validation and layout
-  stream.test.ts        Arbitrary byte boundaries, UTF-8, CRLF and cancellation
-  store.test.ts         Node operations, import/persistence, generation/history
-  server.test.ts        Real HTTP integration against a local SSE test provider
-  hosted.test.ts        Hosted auth guard, key encryption/isolation, SSRF guard, leases, hosts
-  sync.test.ts          Sync reconcile rules and migration RLS assumptions
-  e2e/workspace.spec.ts Browser navigation, graph operations, AI/history and backup flows
-  e2e/hosted/           Hosted mode against a fake in-browser Supabase (Playwright project "hosted", port 3100)
-public/favicon.svg     Brand mark
-vite.config.ts         React plugin, local API proxy, production chunk splitting
-vitest.config.ts       Node test configuration
-playwright.config.ts   Browser and dev-server configuration
-.env.example           Server-side configuration template; never commit .env
+  egress.ts             Public-HTTPS endpoint guard (SSRF)
+api/index.ts            Vercel Function entry (same Express app in hosted mode)
+supabase/migrations/    Hosted schema, RLS policies, lease function
+vercel.json             Vite build, /api rewrite, function limits, region
+tests/                  Vitest tests; tests/e2e/ Playwright; tests/e2e/hosted/ hosted project
+scripts/                screenshot.mjs, sw.template.js, package-releases.py
+docs/                   deploy-vercel-supabase.md, palette-sources.md, gallery.md, images/
 ```
 
-## Conventions and invariants
+## Code style
 
-- Use typed React function components, hooks, ESM imports, and functional immutable state updates. Keep graph logic pure in `src/graph.ts`; put mutations in `src/store.ts`.
-- Format source with Prettier (`npm run format`): two-space indentation, single quotes, semicolons, trailing commas, 100-column target. TypeScript also checks unused locals and parameters.
-- IDs come from `crypto.randomUUID()`. Import remaps **all** node, parent and edge IDs so two copies cannot share active generation IDs. Group parents precede their children in the node array. Child positions are parent-relative; use `absolutePosition` for world coordinates.
-- Nodes are `chat`, `note`, or `group`; data always includes title, color, messages, and note. Group children are found through `parentId`. Group deletion removes descendants and their edges; ungrouping preserves world positions.
-- Persistent group creation and context-inspection UI are removed. Keep legacy group/context data, DAG inheritance, historical cutoffs and old title metadata compatible. Ctrl/Command-drag selects a rectangle only; Shift-click toggles individual selection. Never create containers from selection. Legacy blocking input limits need an undoable reset that preserves the draft.
-- Connections are a directed acyclic graph. All connection paths, including imports, must reject self-links, duplicates and cycles. Context traversal is parent-first and visits shared ancestors once; connected notes become explicit user context. A branch gets an edge, not a copy of its ancestor’s messages.
-- Call `checkpoint()` **before** a user mutation or at the start of a drag/resize/edit, not for every pointer movement, keystroke or streaming token. Keep selection changes out of history. Undo/redo is intentionally disabled during generation.
-- A stream is associated with its **originating board and node**, even if the user switches canvases. Abort when stopping/deleting, preserve partial content, report provider/transport errors, and never silently substitute fake content. Regenerate removes the last assistant reply without duplicating the user turn.
-- Credentials remain on the server. `GET /api/config` returns public provider configuration/status and model IDs, never keys. `POST /api/config` accepts a validated provider patch (and legacy `{ apiKey }`), persisted atomically with owner-only permissions. `POST /api/chat` accepts `{ provider, model, messages }`; endpoint URLs come only from validated server configuration. Responses are SSE JSON events `{ token }`, `{ done: true }`, or `{ error }`. Unknown API routes return JSON 404, not the SPA.
-- Do not enable permissive CORS. Preserve same-origin validation, body/message limits, concurrent-stream limits, timeout and disconnect cancellation. Never use `VITE_` variables for secrets. The server is local-only by default.
-- Hosted mode (`createApp({ hosted })`, wired from the environment in `server/config.ts`; Vercel entry `api/index.ts`):
-  - Every `/api/*` route needs `Authorization: Bearer <Supabase access token>`, verified locally against the project JWKS (`server/auth.ts`: issuer `<SUPABASE_URL>/auth/v1`, audience `authenticated`, ES256/RS256, no anonymous users). Missing → 401 `{ code: 'signed_out' }`; invalid/expired → 401 `{ code: 'expired' }`. Other 401s (provider not configured) carry no `code`, and the browser (`src/api.ts` `apiFetch`) only signs out on a coded 401. All browser calls to `/api` go through `apiFetch`.
-  - Provider settings load per request from the user's own `provider_credentials` rows through a Supabase client that carries **the user's token**, so RLS is the isolation boundary (no secret/service-role key is used). Keys are sealed with AES-256-GCM (`server/secrets.ts`, `BRANCHBOARD_ENCRYPTION_KEY`, AAD `<user_id>:<provider>`) and never leave the server; owners can read their own ciphertext, which is useless without the server key. Preview and production share one database, so they must share one encryption key.
-  - SSRF: Ollama and `/api/providers/ollama/test` are unavailable (404; the provider is marked `localOnly` and hidden in the UI). Built-in providers are pinned to their official endpoints. `custom`/`ollama_cloud` endpoints must be public HTTPS (`server/egress.ts`), checked on save and before every request, and hosted fetches refuse redirects.
-  - Host allowlist = loopback + `BRANCHBOARD_ALLOWED_HOSTS` + this deployment's `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL` and `VERCEL_URL`; never a `*.vercel.app` suffix.
-  - Stream limits use `acquire_stream_lease` (5 running requests per user, at most one model test), which holds across serverless instances; each lease is released from `waitUntil` (`@vercel/functions`) when the response closes or finishes, because work after a response or a cancelled request is otherwise lost on Vercel; leases also expire on their own after timeout + 30 s. Chat timeout 180 s fits Vercel Hobby's 300 s `maxDuration`; `supportsCancellation` lets a browser disconnect abort the upstream request.
-  - Supabase schema lives in `supabase/migrations/` (apply in order; regenerate `src/supabase.types.ts` after each). Every table has RLS with `to authenticated` policies of the form `(select auth.uid()) = user_id` and nothing granted to `anon`; functions pin `search_path = ''`. Run the Supabase security and performance advisors after every migration.
-  - Canvas sync (`src/sync.ts`, pure logic in `src/syncCore.ts`): the browser keeps its local copy and syncs boards per row with a revision check; when both sides changed, the server version keeps its place and the local version becomes a "conflict copy". Organization/current canvas are last-writer-wins in `workspace_meta`. Selection/drag state is not synced. Snapshots stay per device. `branchboard.sync.v1` records which account owns the local copy: when another account signs in on the same browser, the previous owner's workspace, sync record and snapshots move to `<key>:<user id>` and the page reloads; they come back when that owner signs in here again, and are never uploaded to or shown in another account. Sign-out syncs, warns about unsynced changes, stops autosave, sets the account's snapshots aside the same way and clears the workspace copy.
-  - UI: `components/SignIn.tsx` is the full sign-in page: Google/GitHub, OAuth/link errors mapped to plain messages (`authMessage` in `src/auth.ts`), and "Continue without an account". `components/AccountMenu.tsx` (header avatar, far right of `.header-right`) opens `components/AccountPanel.tsx` (`Modal kind="account"`): profile, linked sign-in methods (link/unlink via manual linking), export (the normal workspace backup, never keys), sign out everywhere, and delete account (typed confirmation → `DELETE /api/account`). OAuth providers are listed once in `src/auth.ts` (`oauthProviders`). The tour starts after sign-in.
-  - Guests are Supabase anonymous users (`is_anonymous` claim): they may save encrypted keys and stream like anyone, but restrictive RLS policies refuse their `boards`/`workspace_meta` writes, so guest canvases stay on the device (`startGuest` in `src/sync.ts` marks the local copy `guest`). Upgrading (link a provider, or add an email) keeps the same user id, so the next sync uploads the device's canvases. A guest who signs in to a different, existing account is asked before their canvases are added. `public.delete_idle_guests()` (security definer, callable only by pg_cron) removes guests idle for 30 days nightly. The header shows "Sign in to sync" for guests.
-  - `DELETE /api/account` deletes only the verified caller through the Supabase admin API with `SUPABASE_SECRET_KEY` (`sb_secret_…`, server env only, its sole use); without it the route answers 503. Deleting cascades to every row of that user. The browser then removes the account's local copies (`forgetAccountOnDevice`).
-  - Routes: the server sends every path to the SPA; `App.tsx` answers `/` and shows `NotFound` for anything else. `AppErrorBoundary` (`components/ErrorPages.tsx`, wrapped in `main.tsx`) replaces a render crash with a recovery page that can download the raw saved workspace. `public/500.html` is Vercel's static platform-error page (no scripts or remote assets). `?crash-test` only throws when the build sets `VITE_E2E_CRASH_HOOK=1` (Playwright's hosted server).
-- The development API proxy must preserve the browser's Host (`changeOrigin: false`), so legitimate settings/chat POST requests pass the same-origin guard. Test the actual Vite proxy, not only direct API calls or browser route fixtures.
-- Browser workspace storage is `{ boards, currentId, organization? }` at `branchboard.workspace.v1`; named snapshots use `branchboard.snapshots.v1`. Autosave is debounced 350 ms and flushed on pagehide. Never overwrite unreadable saved data silently; show a warning. Quota failures must be visible. Board JSON export is `{ version: 1, board }`; workspace backups additionally carry all boards, organization and snapshots. Validate the entire import before changing workspace state. App release versions are independent of backup schema versions.
-- Drag-to-connect, visible port editing and connection-suggestion previews are intentionally absent. Explicit connections are made only through the node menu's connect dialog (`ConnectModal`), which uses the same DAG validation. Keep legacy `portPositions` validation/import compatibility, but ignore stored port geometry in rendering and interaction. Branch and merge children must use collision-safe placement so they do not appear beneath an existing card. Trees grow downward and stay balanced (as in v1): a branch's first child sits directly below its parent, then siblings alternate right, left, right... (`fanLane` in `store.ts`: lanes 0, +1, -1, +2, -2); a merged child sits below all its parents, centred between them (spacing constants in `store.ts`). New cards are revealed through `historyTarget.reveal`, which pans the minimum needed and never changes the zoom; creating a card must not refit the canvas, and an empty board is never auto-fitted when its first card appears.
-- Default cloud model updates use keyless public catalogs (`GET /api/models/catalog`). A saved cloud key is additionally used only to **list** the models it can access (`GET /api/providers/:id/models`, a free list call that sends no workspace data), automatically after a key is saved and every 15 minutes while the tab is visible (`useModelDiscovery`); the result (`modelDiscovery[id].accessible`, never persisted) narrows the picker to models that will work: the public latest-generation list is intersected with it and the key's other chat models appear under "Also available to your key", a selected model the key cannot use is labelled "Not available to your key", and when the check fails the public list is shown with a note. `isChatModel` (`src/modelGeneration.ts`) drops embedding, speech, image and moderation ids from provider lists on the server. Only fixed public source URLs may be fetched, without credentials or workspace data. Public IDs are not proof of account access or adapter compatibility. Catalog protocol/cache version 2 (`branchboard.model-catalog.v2`) contains only latest-known conversation generations selected by the reviewed family/version policy in `src/modelGeneration.ts`; do not trust or migrate the old ID-only cache as verified recommendations. OpenRouter's native list must not reintroduce older/unreviewed IDs. Retain verified lists on failures and preserve selected/custom/default IDs separately. Local Ollama discovery remains installed-model-only. Listing never proves quota; only an explicit model test does.
-- Persistent panels mount in `WorkspacePanelHost` beside the sidebar; Models and Settings are independent, with one docked panel, multiple floating panels and at most one snapped panel. First open docks; another open panel floats; opening an existing panel raises it; docking swaps the previous docked panel to floating; snapping releases the dock. Snap left/right/top/bottom must move the canvas to the opposite half, never underneath the window. Maximize fills the desk and releases the dock. Use the multi-window registry, dirty-form navigation, target board/node/message IDs and stale-async guards. Desktop canvas remains directly usable; below 820px usable workspace width, open panels become full-stage sheets and the main workspace is inert, not unmounted. Opening or restoring panels never resets the graph viewport. Preserve focus/z-order, drag/resize bounds, 320x280 minimums and 44px controls. Persist only mode and last floating bounds per panel at `branchboard.windows.v1`; never open state, maximized state, drafts or keys. Keep anchored menus, model pickers, command palettes and confirmations transient above windows; close menus before their panel on Escape and restore focus. Use `IconButton` with accessible labels. Canvas shortcuts ignore panel controls. Cards drag from their non-interactive surface with a 5px threshold; use `nodrag` on controls, not the entire bottom-action padding. T enables native text selection and touch content scrolling remains available.
-- Model testing is explicit, model-ID-only and server-key-only. Reuse production adapters with provider-native output caps, deadlines, character bounds, disconnect cancellation, at most one test and the shared five-request gate. Never send board content, auto-test public catalogs or silently retry uncapped. Empty/interrupted/error output is not a passing test. Tests use local HTTP upstreams, not paid credentials.
-- Number canvases by full creation/insertion order before filtering; never infer creation time from updatedAt. Deleting an inactive board must preserve active board/history/viewport/streams and clean only that board's session references. Confirmations pin their exact board/node/edge IDs.
-- The message bar reuses `ModelSelector` on desktop and mobile. Model changes target only its current destination, never discard drafts or send requests, and reject stale/ambiguous/streaming targets. Only configured, keyed providers and successfully discovered local Ollama appear as choices. Keep five recent provider/model pairs at `branchboard.model-preferences.v1`, separate from workspace/history/backups; remember the last choice across reloads for new conversations without changing existing chats. Per-canvas session overrides remain supported; creating and sending remains one undo step.
-- Message bar stays minimal (v1's one context line): routing row (intent icon, destination select, the model selector, and a quiet "Sees N cards" / "No earlier context" chip from `contextCardCount` in `src/graph.ts`, which counts cards with content that feed the destination, far-away connections included), the field, and Send (its tooltip carries the Enter / Shift+Enter hint; nothing may appear or disappear on focus, because the field's width must not shift). `#composer-status` is visible only for exceptions (pick a destination, over budget, generating, unanswered question, provider setup); the explanatory sentences for new, branching and merging stay screen-reader-only.
-- Merge-and-ask: exactly two selected cards that both have content (answered, not-awaiting chats or non-empty notes) and no active stream make `composerTarget` return `merge`. Sending creates the merged child through `mergeParents()` and sends one request there, in one undo step; this is a single destination, not a broadcast. Any other multi-selection keeps the explicit-destination rule (the composer asks "Pick one card to reply to."). A labelled selection bar (`NodeToolbar`, below the selection) offers Merge and Delete; the token island (below) is never summoned by a selection.
-- Disconnecting: a connection decides what context a card sees when it is asked, regenerated or branched, and can reach any card on the canvas (a note feeding a far-away conversation). An answer that already exists is not changed by removing its connection, so **edges into a card that holds an assistant answer are locked** (`isEdgeLocked` in `src/graph.ts`; `disconnect`, `edgesChange` and `removeSelected` all refuse them). Empty cards and cards whose question awaits an answer can be disconnected: hovering, focusing or selecting a line shows a control at its middle (`.edge-control`: × disconnects, a lock explains why not), and `ConnectModal` lists connections with the same rule. There is no separate "Connection context" panel. Removing a card still removes its edges.
-- Start page and sample canvas: a new workspace opens on one **empty** canvas ("My first canvas") whose `canvas-greeting` reads "Ideas should not move in a straight line." / "Start with one question. Branch anywhere, merge what works, and keep the context that matters." (headline from v1; line 2 only promises features that exist) with chips Ask a question, Write a note, Import conversations and **Try a sample canvas**. The sample (`src/sampleCanvas.ts`, `addSampleBoard`, also the search command "Create a sample canvas") is a new canvas of notes that explain themselves plus **empty** chat cards: a note feeding a card, a balanced branch fan, a card with three parents and a far-away note feeding it. It never contains invented AI answers. Playwright's dev server sets `VITE_E2E_LEGACY_WELCOME=1` so new workspaces start with the older three-card canvas most specs were written against (`src/legacyWelcome.ts`); open `/?empty-start` to test the real start page. The flag is never set in builds.
-- Canvas groups (tab-group style, `components/CanvasGroups.tsx`; there is **no** Projects & folders panel): the sidebar lists canvases not in a group first, then one section per group: a coloured, collapsible header (chip with the name, canvas count, chevron, actions button) and its canvases beneath an indented colour edge. A group is a `WorkspaceFolder` with optional `color` (one of `FOLDER_COLORS`, assigned least-used-first) and `collapsed`, both validated and carried through backups, import remapping and hosted `workspace_meta`; older data without them still loads, and nested folders (`parentId`) still load and show flat with their path. "New group" (header button, search command "New canvas group", or "New group…" in a canvas's menu) creates a group holding that canvas and starts an in-place rename (Enter commits, Escape cancels). Move canvases by dragging a row onto a group header (desktop) or from the canvas menu "Move to group" (radio list with "No group"; the phone drawer uses the menu). The group menu renames, recolours and "Ungroup (keeps canvases)"; removing a group never deletes canvases. Favorites are a star marker and sort first within their level (no Favorites filter). In the collapsed desktop rail only canvas numbers show, with the group colour as an edge.
-- Token island (`components/TokenComparison.tsx`): it exists to compare a linear chat with a branched one, so it renders only when the canvas has a conversation tree that actually branches (`branchingRoots` in `src/tokenComparison.ts`: a card with two or more follow-ups, or a card merging two or more conversations; linear chains and note-only links do not count). It analyses the tree of the selected card, else the biggest tree, via `analyzeTreeFromHead`; selecting cards to merge or delete never summons it, it always starts as the compact collapsed pill, and it hides while cards are marked for a merge. Keep `.token-island`, `data-collapsed` and its region name.
-- Merge by marking (`src/mergeBasket.ts`, `components/MergeBasket.tsx`): every card has a Merge button (`.card-merge`, `aria-pressed`) that marks it, or toggles via "Mark for merge" in the card menu. A small overlay (`region` "Merge cards", Escape or Cancel clears it) lists the marked cards and confirms "Merge N cards", which calls `mergeCards(ids)`: one new **empty** chat card centred below all of them with N parent edges and one undo step (title "Merge · A + B + C + N more"). Parents may be empty or unanswered (structure first, ask later); groups cannot be merged; nothing merges while an answer streams. The basket belongs to one canvas and drops deleted cards. `mergeParents()` (exactly two selected cards, used by merge-and-ask and the selection bar's Merge) is a wrapper over `mergeCards`.
-- Message drafts follow the person (`carryDraft`, `pruneDrafts`, `loadDrafts` in `src/composer.ts`, the carry subscription in `src/store.ts`). Drafts stay keyed by `draftKey(board, destination)`. When the effective destination changes within a canvas (select, Branch, new card, merge basket, undo) and the new destination has no draft, the text moves there and the old destination becomes empty; a destination that already has a draft is never touched. Choosing between several cards is neutral (it neither receives nor forgets the source). Sending switches carrying off (`suppressCarry`) so the sent text never follows the new card. Drafts of deleted cards, merged pairs and deleted canvases are pruned. Drafts persist on this device only at `branchboard.drafts.v1` (stashed per account in `src/sync.ts` like the workspace copy); they never enter boards, backups, snapshots, undo or hosted sync.
-- Failed model calls never show raw provider text as the message. `friendlyError` (`src/errorMessage.ts`) classifies the stored `data.error` string (budget, session, network, timeout, interrupted, quota, rate, auth, model, blocked, unknown) into a plain title, a next step and an action; `ErrorNotice` renders it in the card and the message bar with Retry / Open Models and the raw text behind a collapsed Details with Copy. `data.error` itself stays the raw string (compatible with saved boards and sync); no raw error goes into a `title` tooltip. Keep `role="alert"` and the "Generation failed" dot label.
-- Offline: `src/connection.ts` (`useConnection`, from `navigator.onLine` and the online/offline events) drives `components/ConnectionNotice.tsx`, a slim `role="status"` banner across the top of `.canvas-area` ("You're offline. Your canvases are saved on this device." / "Back online. Syncing your changes…" for 3.5 s); while it shows, `body[data-offline]` moves the board tools, token pill and annotation panel down by its height so nothing is covered. A failed chat request while offline is classified as a network problem by `friendlyError`; background model checks already pause offline. The production build emits `dist/sw.js` (template `scripts/sw.template.js`, filled with the hashed asset list by the `offlineShell` plugin in `vite.config.ts`, registered in `src/main.tsx` for production builds only): it precaches the shell, serves navigations network-first with the cached `index.html` as the offline fallback, and handles only same-origin GETs, so `/api` and every other origin (Supabase, providers) always hit the network and no account data or answers are cached. `vercel.json` serves `/sw.js` with `Cache-Control: no-cache`. Hosted `startSync` opens the device's own copy when the first sync fails offline and syncs on the `online` event.
-- One question per card. Once a chat card holds a user turn (`isUsedConversation` in `src/composer.ts`), the composer shows "Branching from" and sending creates a child via `branch()` that inherits the card's context; branch creation and its first turn are one undo step. `generate(id, text)` refuses to append a question to a used card; regenerate, edit and delete still act in place. A card whose last turn is an unanswered question blocks branching until it is regenerated, so two user turns are never sent in a row. Model choices for the next branch live in session-only `branchModels` (keyed by `draftKey`) and never relabel the parent. Legacy cards with several turns stay readable and editable.
-- Coordinate canvas overlays from their measured bounds: a visible minimap has at least 24px clearance from view controls, controls move lower when it is disabled, and composer/keyboard/sidebar changes never automatically reset the graph viewport. Keep 44px collapsed-sidebar targets with smaller visual glyphs. Settings/Help use readable hierarchy, progressive details and keyboard-accessible disclosures/tabs; preserve actual actions and focus restoration.
-- Collapsed canvas numbers stay centered in 44px targets without inline Favorite/Delete controls or horizontal scrolling. Canvas actions use a portaled context menu with relevant icons, opened by right-click, Shift+F10/ContextMenu or touch long-press. Keep native touch scrolling/tap selection; opening/using an inactive canvas menu never switches canvases or loses drafts, history or viewport. Favorite/project moves target the exact board ID; deletion is immediate (no confirmation; snapshots and backups are the recovery path), targets the exact board ID and never triggers the dirty-panel guard. Menus stay within the viewport, including long project lists, and restore keyboard focus.
-- Header search centers on the full browser window using measured header/control bounds, including live sidebar resizing. Shrink it symmetrically or use the compact control when the canvas name/actions/panels leave insufficient room; never overlap controls or reset React Flow. Keep the existing Search accessible name and keyboard behavior. Capture panel opener focus before the host makes the main workspace inert; restore after inert is removed without stealing focus from a new panel or command destination.
-- The visual language is Material 3 Expressive with a Gemini-like feel. CSS uses Material semantic color roles and the design tokens in `src/design.css`, which loads last and is the single source of truth for elevation, shape, type, fields and focus. Elevation always reads page (`surface`) < canvas (`surface-container-low`) < cards (`surface-container`) < floating bars (`surface-container-high`: message bar, board tools, view controls, token island, annotation toolbar, selection bar, connection popup) < popups (`surface-container-highest`); use the `--elevation-*` aliases. Shape uses four radii only: `--radius-chip` 8, `--radius-field` 12 (fields, menu rows), `--radius-card` 20 (cards, popups, panels, two-row bars) and `--radius-full` (buttons, single-row bars). Type uses five sizes only: `--type-small` 12, `--type-body` 14, `--type-large` 16, `--type-title` 22 and `--type-display` 32 (the one display moment: the empty-canvas greeting). Selects are filled rounded fields; focus is one 2px ring; `kbd` uses the UI font. No ALL-CAPS tracked labels, " · " meta strings or arrow-suffixed buttons. Pick a token, never a one-off radius, shadow or size. Define each selector once where possible: add properties to the existing rule (the latest file that defines it wins) rather than redefining it in another stylesheet, and reserve `!important` for overriding inline styles (React Flow, window drag) and the reduced-motion/inert motion states. Neutral surfaces and the sage default palette stay; the logo uses the pinned `--brand-container` colours and never follows the active palette. There are no decorative gradients: the assistant marker, the streaming ring and the greeting word use the solid primary colour. Menus, the model picker, the launcher and transient dialogs share one popup surface defined in `src/popups.css` (`--popup-*` tokens); restyle popups there, not per component. Cards use `surface-container`; chat cards show their conversation-family colour as a 4px rail across their top: the card's own `background-image`, so it follows the rounded corners (never a floating stroke), derived render-only from `nodeFamilyColors`. Notes are tinted with their saved colour. Fonts are bundled locally: Google Sans Flex first, Roboto as fallback. The shell follows M3 navigation: a 64px small top app bar with a title-large canvas title; a navigation drawer with 56px full-shape items that collapses to a 64px rail on desktop (a deliberate departure from M3's 80px rail) whose destinations keep 44px targets behind a 48x32 pill indicator that never causes horizontal scrolling. At 700px and below there is no rail: the sidebar is a modal navigation drawer (session-only, always starts closed) opened from the header's "Open navigation" button, or from the same button in a full-screen panel sheet; Escape, the scrim, choosing a canvas or opening a panel closes it. Panel window controls are "Back to canvas" plus one "Window options" menu (maximize/restore, dock/pop out, snap halves). New chat cards default to `CHAT_HEIGHT` (320px, equal to the auto-size minimum). New installations follow the system theme; saved light/dark/system preferences remain respected at `branchboard.theme`. Keep canvas tools contextual and maintain readable mobile navigation. Workspace data never includes credentials; assets must not require remote fonts or images.
-- Full UI palettes live in `src/palettes.ts`; apply all semantic surface/text/accent roles, not just a seed. Built-in palettes are `layered`: `layeredSurfaces` derives the five elevation steps from their background, text and accent. Custom palettes keep the original surface mapping unless their `layered` flag is set (new copies set it; the editor has a "Layered surfaces" toggle), so saved palettes are never silently recoloured. `branchboard.appearance.v1` stores the selected palette and named personal copies separately from workspace/history/backups. Built-ins are read-only; editing previews stay in memory until explicit Save, with dirty-navigation/discard restoration. Validate color-only data, preserve unreadable storage, expose quota errors and contrast warnings, and never recolor saved card data. Source/asset attribution is in `docs/palette-sources.md`.
-- `ModelDropdown` is shared by cards, composer and provider settings. Use flat options with local `ProviderIcon` assets/fallbacks and accessible provider+ID labels, not provider headings or remote runtime SVGs. Manual IDs persist at `branchboard.added-models.v1`, independently of the five recents. Provider settings may select unconfigured providers for setup; generation selectors must still enforce connected/keyed/installed-provider guards. Adding or selecting an ID never sends/tests automatically. Preserve normal Tab exit, combobox navigation, first-Escape dismissal and mobile viewport bounds.
-- Shared motion lives in `src/motion.ts`, `src/motion.css` and `components/Motion.tsx`, using the published Material 3 Expressive web tokens verbatim: spatial curves at 350/500/650 ms for geometry and effects curves at 150/200/300 ms for opacity/color. Never mix the two token families or substitute custom curves. Honor reduced motion in CSS and JavaScript. Presence retains the actual subtree only for visual exit: remove roles/events, make it inert, release panel guards/restore previews and abort explicit model tests at logical close. Reopening must mount a fresh form, cancel stale timers and never revive discarded keys/drafts. Do not clone provider-form DOM or serialize exit state. Keep focus return, dirty navigation and viewport bounds intact; measure popup layout without animated transforms. Node motion is presentation-only: never transition React Flow positioning, direct drag/resize/ports or streaming tokens, and never persist intermediate animation sizes. Toolbar controls become inert immediately when collapsed. Test motion-enabled entry/exit/reversal as well as immediate reduced-motion behavior.
-- The first-run tour (`src/tour.ts` steps/placement, `src/components/Tour.tsx`, `src/tour.css`) spotlights live UI by selector, so keep those selectors stable or update its steps; a step whose target is missing is skipped. It is modal (traps Tab, silences app shortcuts) except in setup mode, where "Connect a model" lifts the dimming, opens Models and waits for a configured provider before resuming. Completion or skipping stores `branchboard.tour = done` (unreadable storage counts as seen). Playwright's default `storageState` pre-marks it as seen; only `tests/e2e/tour.spec.ts` starts fresh, and custom contexts or scripts must set the key themselves.
-- Chat cards (`components/ChatContent.tsx`, rendered by `Nodes.tsx`): one card holds one question, so the question is the card's sticky header (`.card-question`, the same `.message.user` element with its edit/delete/branch tools floated over the corner on hover) and the answer follows as a document: no "You"/"Assistant" labels or bubble. The header condenses (two lines, 14px) once the answer scrolls (`.messages[data-scrolled]`, like an M3 collapsing top bar) and clamps long questions to four lines on unselected cards. Cards with several user turns keep the labelled thread layout. A streaming answer is followed only while the reader is at the bottom; when it finishes and the reader never scrolled, the card returns to the start of the answer. Answer markdown uses the type scale (h1/h2 16px, h3+ 14px, 14px/1.6 body), copyable code blocks (`.code-block` with language label and Copy), scrolling tables (`.table-scroll`), and a quote style; keep `.message.user`, `.message.assistant`, `.markdown`, `.messages` and the message-action names stable (tests and canvas export rely on them; export hides `.code-copy` and `.node-bottom-actions`). The bottom row holds the model chip, then Copy answer / Regenerate (Retry after an error) (`.card-actions`, shown on hover, focus or selection, always on touch), then Collapse and More.
-- Card strip (v1's header, `.card-strip` in `Nodes.tsx`): chat cards open with "Root", "Depth N" (`cardPosition` in `src/graph.ts`: question steps above the card, notes do not count) or "Merge of N" (two or more chat parents), a status ("Empty", "Waiting for an answer", "Generating", "Answered", "Failed"; `role="status"`) and the **labelled** structure actions Branch and Merge (`group` "Card structure"; Branch is disabled while generating). Content actions (Copy answer, Regenerate or Retry) stay as icon buttons in the footer beside the model; notes keep Merge in their footer.
-- Selection export and import: `selectionBoard(board, ids)` (`src/graph.ts`) builds a normal v1 board backup from the chosen cards and only the edges between them (orphaned group children are placed absolutely, context include/exclude lists are filtered, annotations are dropped). The selection bar's Export button and the search command "Export selection (JSON)" use it; the card menu's "Select whole tree" (`treeNodeIds`: the undirected connected component) makes exporting a tree one click. Choosing a board backup while a canvas is open shows `ImportBoardChoice`: "Add to this canvas" (`importIntoBoard`: fresh ids via `copyBoard`, placed clear of existing cards with `freeSlot`, imported cards selected, one undo step) or "As a new canvas" (`importBoard`). Imports never merge by id. Workspace backups still import all canvases directly.
-- Connecting a provider (saving its key) calls `adoptConnectedProvider` in `src/store.ts`: when the message bar's choice (the pinned board choice, else the latest recent, else OpenAI) has no key, new questions switch to the new provider's default model (recorded as the latest choice, never pinned over a later card pick), still-empty chat cards pointing at an unusable provider switch too, and a toast says so. Cards with messages and usable choices never change. Models lists connected providers (`ConnectedProviders` in `Settings.tsx`: status and default model, Manage opens that provider; keys are never shown).
-- Custom palettes are discoverable from four places: Settings → Appearance ("Create your own palette" plus a one-line invitation), the search command "Create a color palette" (`requestPaletteEditor` in `PaletteSettings.tsx` starts a copy and focuses its name), Tips & shortcuts section 08, and the tour's "Make it yours" step before Models.
-- Grid/snapping and the interactive minimap are optional canvas toggles, available through the board tools or command palette. The launcher (`src/components/Launcher.tsx`, Ctrl/Command K toggles it, or the header Search) is the single searchable entry point for actions, canvases, cards and saved messages/notes; there is no separate history-search window. It opens as an M3 docked search view anchored to the header search bar (`.header-search`, `placement="anchor"` on the transient Modal): the field covers the bar, the view is never wider than the bar (unless the bar is an icon), results drop below, and a press outside closes it; a leading `>` narrows to commands; "Search saved content" opens it scoped to messages and notes. Keep the region name "Command palette", the combobox name "Search commands and nodes" and option names equal to command labels; content options never exactly match a command label. Search is memoized and reads only `boards` from the store.
-- Connections are automatic and DAG-validated; do not restore freehand drag-to-connect or visible ports. Each non-group card exposes hidden source and target anchors at its exact center (React Flow's own anchors are unused). Edges render through the `center` edge type (`src/components/CenterEdge.tsx`, render-only; stored edges keep their schema): the connection is a cubic bezier (`curvedEdge` in `src/edgeGeometry.ts`, the v1 look) between the midpoints of the two facing borders, chosen by the dominant direction between the cards (a card below gets a bottom-to-top curve, a card beside a right-to-left one), so the arrowhead follows the end tangent and lands on the target border and nothing crosses card content. Overlapping cards draw no line. Strokes are fine: 2px, 2.75px on hover or when related, 3.25px when selected. Dropping a dragged node within 35 pixels of another node's right-edge center creates a fresh chat branch and restores the dragged node; Shift-drag bypasses branching. `mergeParents` accepts exactly two selected non-group cards and creates one blank child with two parent edges, combined parent-first context, stable model/family inheritance and one undo checkpoint. Edges derive their color from the conversation family they feed, including note inputs; keep the six family colors readable in light/dark palettes and preserve family color on selection with stroke weight as the state cue (no filter glow: it is costly while dragging).
+- Use typed React function components, hooks, ES modules and immutable state updates.
+- Prettier (`npm run format`): two spaces, single quotes, semicolons, trailing commas, about 100 columns.
+- TypeScript is strict and flags unused locals and parameters.
+- IDs come from `crypto.randomUUID()`.
 
-## Commands and validation
+## Data model
 
-```sh
-npm install
-npm run dev          # Vite on 3000 + API on PORT (3001 default)
-npm run build        # must pass with no TS errors before delivery
-npm start            # serves dist + API, requires prior build
-npm test
-npm run test:e2e     # requires Playwright Chromium and platform libraries
-npm run format      # format maintained source/docs, excludes releases/ and data/
-```
+- A node is `chat`, `note` or `group`. Its data always has title, color, messages and note.
+- Group children are found through `parentId`. Group parents come before their children in the node array. Child positions are relative to the parent; use `absolutePosition` for world coordinates.
+- Deleting a group deletes its descendants and their edges. Ungrouping keeps world positions.
+- Import must remap **all** node, parent and edge IDs, so two copies never share a generation ID.
+- Keep legacy data loading: groups, context lists, historical cutoffs, old title metadata, `portPositions` (validate and import them, ignore the geometry).
+- Storage keys: workspace `branchboard.workspace.v1` (`{ boards, currentId, organization? }`), snapshots `branchboard.snapshots.v1`, windows `branchboard.windows.v1`, model recents `branchboard.model-preferences.v1`, added models `branchboard.added-models.v1`, appearance `branchboard.appearance.v1`, theme `branchboard.theme`, drafts `branchboard.drafts.v1`, tour `branchboard.tour`.
+- Autosave is debounced 350 ms and flushed on `pagehide`.
+- Board JSON export is `{ version: 1, board }`. Workspace backups also hold all boards, the organization and snapshots. Validate the whole import before changing state. App release versions are separate from backup versions.
+- Number canvases by creation order before filtering. Never guess creation time from `updatedAt`.
 
-Run both test suites after graph, persistence, streaming or interaction changes. Playwright runs two projects: `chromium` (local mode, port 3000) and `hosted` (a second Vite server on 3100 built with fake public Supabase values; `tests/e2e/hosted/fakeSupabase.ts` seeds a session and answers Auth/PostgREST/`/api` in the browser, so no real OAuth or network is used). Server-side auth is covered by `tests/hosted.test.ts` with locally signed JWTs. Server-side imports reachable from `api/index.ts` must use explicit `.js` extensions (Vercel runs them as native ESM). E2E AI responses are deterministic route fixtures; HTTP tests cover the actual proxy protocol against a local provider. Do not claim a live paid-provider check unless a real key/request was used. Respect `.gitignore` and keep test artifacts, `.env`, `node_modules`, and `dist` out of source control.
+## Canvas, cards and selection
 
-## QA Protocol
+- Selection: Ctrl/Command-drag draws a selection rectangle. Shift-click toggles one card. Never create containers from a selection. Persistent group creation and context-inspection UI do not exist; do not add them.
+- Cards drag from their non-interactive surface after a 5px threshold. Put `nodrag` on controls only, not on the whole bottom-action padding. Key `T` turns on text selection. Touch scrolling must keep working.
+- New cards default to `CHAT_HEIGHT` (320px).
+- Placement: trees grow downward and stay balanced. A branch's first child sits directly below its parent. Siblings then alternate right, left, right (`fanLane` in `store.ts`: lanes 0, +1, -1, +2, -2). A merged child sits below all its parents, centered between them. Never place a new card under an existing card.
+- Reveal new cards with `historyTarget.reveal`: it pans the least needed and never changes zoom. Creating a card never refits the canvas, and an empty board is never auto-fitted when its first card appears.
+- Canvas overlays use measured bounds. A visible minimap keeps at least 24px from the view controls. Composer, keyboard and sidebar changes never reset the viewport.
+- Grid snapping and the minimap are optional toggles in the board tools and the command palette.
+- Start page: a new workspace opens on one **empty** canvas "My first canvas". It shows the greeting "Ideas should not move in a straight line." and chips: Ask a question, Write a note, Import conversations, **Try a sample canvas**.
+- Sample canvas (`src/sampleCanvas.ts`, `addSampleBoard`, search command "Create a sample canvas"): notes that explain themselves plus **empty** chat cards. It never contains invented AI answers.
+- Playwright's dev server sets `VITE_E2E_LEGACY_WELCOME=1` so new workspaces start with an older three-card canvas (`src/legacyWelcome.ts`). Open `/?empty-start` to test the real start page. Never set that flag in builds.
+
+### Chat cards
+
+- One card holds one question. The question is the sticky header (`.card-question`, the `.message.user` element, with edit/delete/branch tools on hover). The answer follows as a document, with no "You"/"Assistant" labels or bubbles.
+- The header condenses to two lines (14px) once the answer scrolls (`.messages[data-scrolled]`). Long questions clamp to four lines on unselected cards.
+- Cards with several user turns keep the labelled thread layout.
+- A streaming answer follows the reader only while they are at the bottom. When it finishes and the reader never scrolled, the card returns to the start of the answer.
+- Answer markdown: h1/h2 16px, h3 and smaller 14px, body 14px/1.6, copyable code blocks (`.code-block`, language label, Copy), scrolling tables (`.table-scroll`), a quote style.
+- Keep these names stable (tests and export use them): `.message.user`, `.message.assistant`, `.markdown`, `.messages`, and the message-action names. Export hides `.code-copy` and `.node-bottom-actions`.
+- Bottom row: model chip, then Copy answer and Regenerate (Retry after an error) in `.card-actions` (shown on hover, focus or selection, always on touch), then Collapse and More.
+- Card strip (`.card-strip` in `Nodes.tsx`): "Root", "Depth N" or "Merge of N", a status ("Empty", "Waiting for an answer", "Generating", "Answered", "Failed"; `role="status"`), and the labelled buttons Branch and Merge (group "Card structure"). Branch is disabled while generating. `cardPosition` in `src/graph.ts` computes the label: question steps above the card count, notes do not, "Merge of N" needs two or more chat parents. Notes keep Merge in their footer.
+- Chat cards show their conversation-family color as a 4px rail across the top, drawn as the card's own `background-image` so it follows the rounded corners. It comes from `nodeFamilyColors` at render time. Notes are tinted with their saved color.
+
+### One question per card
+
+- Once a chat card has a user turn (`isUsedConversation` in `src/composer.ts`), the composer says "Branching from". Sending creates a child with `branch()` that inherits the card's context. Branch creation and its first turn are one undo step.
+- `generate(id, text)` refuses to add a question to a used card. Regenerate, edit and delete still work in place.
+- A card whose last turn is an unanswered question blocks branching until it is regenerated, so two user turns are never sent in a row.
+- Model choices for the next branch live in session-only `branchModels` (keyed by `draftKey`). They never relabel the parent.
+
+## Connections and merging
+
+- Connections form a **directed acyclic graph**. Every path that adds a connection, including imports, must reject self-links, duplicates and cycles.
+- Context is read parent-first and visits shared ancestors once. Connected notes become explicit user context. A branch gets an edge, not a copy of its ancestor's messages.
+- Ways to connect: branching, merging, import, dropping a dragged card within 35px of another card's right-edge center (this makes a fresh chat branch and puts the dragged card back; Shift-drag skips branching), and the card menu's connect dialog (`ConnectModal`, same DAG checks). Never add freehand drag-to-connect, visible ports or connection previews.
+- Each non-group card has hidden source and target anchors at its exact center. Edges draw through the `center` edge type (`src/components/CenterEdge.tsx`, render only; stored edges keep their schema).
+- Edge shape: a cubic bezier (`curvedEdge` in `src/edgeGeometry.ts`) between the midpoints of the two facing borders, chosen by the dominant direction between the cards. The arrowhead follows the end tangent and lands on the target border. Overlapping cards draw no line.
+- Edge strokes: 2px, 2.75px on hover or when related, 3.25px when selected. No glow filter (it is slow while dragging).
+- Edge color comes from the conversation family it feeds, including note inputs. Keep the six family colors readable in light and dark palettes.
+- **Locked edges:** an edge into a card that already holds an assistant answer is locked (`isEdgeLocked` in `src/graph.ts`). `disconnect`, `edgesChange` and `removeSelected` must all refuse it. Empty cards and cards with an unanswered question can be disconnected. Hovering, focusing or selecting a line shows `.edge-control` at its middle (× disconnects, a lock explains why not). `ConnectModal` lists connections with the same rule. Removing a card still removes its edges.
+- Merge by marking (`src/mergeBasket.ts`, `components/MergeBasket.tsx`): every card has a Merge button (`.card-merge`, `aria-pressed`) that marks it, or use "Mark for merge" in the card menu. A small overlay (`region` "Merge cards"; Escape or Cancel clears it) lists marked cards and confirms "Merge N cards" through `mergeCards(ids)`. That creates one new **empty** chat card centered below all of them, with N parent edges, in one undo step (title "Merge · A + B + C + N more").
+  - Parents may be empty or unanswered. Groups cannot be merged. Nothing merges while an answer streams. The basket belongs to one canvas and drops deleted cards.
+  - `mergeParents()` takes exactly two selected non-group cards (used by merge-and-ask and the selection bar). It wraps `mergeCards` and keeps combined parent-first context, stable model/family inheritance and one undo checkpoint.
+- Merge-and-ask: if exactly two selected cards both have content (answered chats that are not awaiting an answer, or non-empty notes) and no stream is active, `composerTarget` returns `merge`. Sending creates the child with `mergeParents()` and sends one request there, in one undo step. Any other multi-selection keeps the rule "Pick one card to reply to."
+- The selection bar (`NodeToolbar`, below the selection) offers Merge, Export and Delete.
+
+## Message bar and drafts
+
+- The message bar stays minimal: one routing row (intent icon, destination select, model selector, and a quiet "Sees N cards" / "No earlier context" chip from `contextCardCount` in `src/graph.ts`), the text field, and Send. Send's tooltip carries the Enter / Shift+Enter hint. Nothing may appear or disappear on focus, because the field width must not shift.
+- `#composer-status` shows only exceptions (pick a destination, over budget, generating, unanswered question, provider setup). Explanations for new, branching and merging are screen-reader only.
+- It reuses `ModelSelector` on desktop and mobile. A model change only affects the current destination, never discards drafts or sends anything, and rejects stale, ambiguous or streaming targets.
+- Only configured and keyed providers (plus discovered local Ollama) appear as choices. Keep five recent provider/model pairs separate from workspace, history and backups. Remember the last choice for new conversations without changing existing chats. Per-canvas session overrides stay supported. Creating and sending is one undo step.
+- Drafts follow the person (`carryDraft`, `pruneDrafts`, `loadDrafts` in `src/composer.ts`, plus the carry subscription in `src/store.ts`). They stay keyed by `draftKey(board, destination)`.
+  - If the destination changes inside a canvas (select, Branch, new card, merge basket, undo) and the new destination has no draft, the text moves there and the old one becomes empty. A destination that already has a draft is never touched.
+  - Choosing between several cards is neutral.
+  - Sending turns carrying off (`suppressCarry`) so the sent text never follows the new card.
+  - Drafts of deleted cards, merged pairs and deleted canvases are pruned.
+  - Drafts live only on this device (`branchboard.drafts.v1`, stashed per account in `src/sync.ts` like the workspace). They never enter boards, backups, snapshots, undo or sync.
+- Failed model calls never show raw provider text as the message. `friendlyError` (`src/errorMessage.ts`) sorts the stored `data.error` string into: budget, session, network, timeout, interrupted, quota, rate, auth, model, blocked, unknown. Each gets a plain title, a next step and an action. `ErrorNotice` shows it in the card and the message bar with Retry / Open Models, and the raw text behind a collapsed Details with Copy. `data.error` stays the raw string (saved boards and sync need that). Never put raw errors in a `title` tooltip. Keep `role="alert"` and the "Generation failed" dot label.
+
+## Streaming and history
+
+- A stream belongs to its **originating board and node**, even if the user switches canvases.
+- Abort on stop or delete. Keep partial content. Report provider and transport errors. Never substitute fake content.
+- Regenerate removes the last assistant reply and does not duplicate the user turn.
+- Undo/redo is turned off during generation. Selection changes never enter history.
+- Deleting an inactive board must keep the active board's history, viewport and streams, and clean only that board's session references. Confirmations pin their exact board, node or edge IDs.
+- Canvas actions use a portaled context menu (right-click, Shift+F10 / ContextMenu, or touch long-press). Using an inactive canvas's menu never switches canvases or loses drafts, history or viewport. Favorite and group moves target the exact board ID. Deleting a canvas is immediate and never triggers the dirty-panel guard. Menus stay inside the viewport and restore keyboard focus.
+
+## Canvas groups and favorites
+
+- Groups work like browser tab groups (`components/CanvasGroups.tsx`). The sidebar lists ungrouped canvases first, then one section per group: a colored collapsible header (name chip, canvas count, chevron, actions button) with its canvases under an indented color edge.
+- A group is a `WorkspaceFolder` with optional `color` (one of `FOLDER_COLORS`, least-used first) and `collapsed`. Validate both and carry them through backups, import remapping and hosted `workspace_meta`. Older data without them must load. Nested folders (`parentId`) still load and show flat with their path. There is no separate projects/folders panel.
+- Create: the header "New group" button, the search command "New canvas group", or "New group…" in a canvas menu. It makes a group holding that canvas and starts an in-place rename (Enter saves, Escape cancels).
+- Move canvases by dragging a row onto a group header (desktop) or the canvas menu "Move to group" (radio list with "No group"; the phone drawer uses the menu).
+- The group menu renames, recolors and "Ungroup (keeps canvases)". Deleting a group never deletes canvases.
+- Favorites are a star and sort first within their level.
+- In the collapsed desktop rail only canvas numbers show, with the group color as an edge.
+
+## Token island
+
+- `components/TokenComparison.tsx` compares a linear chat with a branched one. It renders only when the canvas has a conversation tree that really branches (`branchingRoots` in `src/tokenComparison.ts`: a card with two or more follow-ups, or a card merging two or more conversations; linear chains and note-only links do not count).
+- It analyzes the tree of the selected card, else the biggest tree (`analyzeTreeFromHead`). Selecting cards to merge or delete never shows it. It always starts as the small collapsed pill and hides while cards are marked for merge.
+- Keep `.token-island`, `data-collapsed` and its region name.
+
+## Selection export and import
+
+- `selectionBoard(board, ids)` in `src/graph.ts` builds a normal board backup from chosen cards and only the edges between them. Orphaned group children get absolute positions, context include/exclude lists are filtered, annotations are dropped.
+- Used by the selection bar's Export button and the search command "Export selection (JSON)". The card menu's "Select whole tree" (`treeNodeIds`: the undirected connected component) selects a whole tree.
+- Choosing a board backup while a canvas is open shows `ImportBoardChoice`: "Add to this canvas" (`importIntoBoard`: fresh IDs via `copyBoard`, placed clear of existing cards with `freeSlot`, imported cards selected, one undo step) or "As a new canvas" (`importBoard`). Imports never merge by ID. Workspace backups still import all canvases directly.
+
+## Models and providers
+
+- Default cloud model updates use keyless public catalogs (`GET /api/models/catalog`). Fetch only fixed public URLs, with no credentials and no workspace data. Public IDs do not prove account access.
+- A saved cloud key is also used only to **list** the models it can access (`GET /api/providers/:id/models`; a free call that sends no workspace data). It runs after a key is saved and every 15 minutes while the tab is visible (`useModelDiscovery`).
+- The result (`modelDiscovery[id].accessible`, never saved) narrows the picker: the public latest list is intersected with it, the key's other chat models show under "Also available to your key", a selected model the key cannot use is labelled "Not available to your key", and if the check fails the public list shows with a note.
+- `isChatModel` (`src/modelGeneration.ts`) removes embedding, speech, image and moderation IDs from provider lists on the server.
+- Catalog cache version 2 (`branchboard.model-catalog.v2`) holds only latest chat generations chosen by the reviewed policy in `src/modelGeneration.ts`. Never trust or migrate the old ID-only cache. OpenRouter's native list must not bring back older or unreviewed IDs. Keep verified lists when a fetch fails. Keep selected, custom and default IDs separate. Local Ollama discovery stays installed-models-only.
+- Listing models never proves quota. Only an explicit model test does.
+- Model testing is explicit, model-ID-only and server-key-only. Reuse the production adapters with provider output caps, deadlines, character limits, disconnect cancellation, at most one test and the shared five-request limit. Never send board content, never auto-test public catalogs, never silently retry without a cap. Empty, interrupted or error output is not a pass. Tests use local HTTP upstreams, not paid keys.
+- Saving a provider key calls `adoptConnectedProvider` in `src/store.ts`. If the message bar's choice has no key (pinned board choice, else latest recent, else OpenAI), new questions and still-empty chat cards switch to the new provider's default model, and a toast says so. Cards with messages and usable choices never change. Models lists connected providers (`ConnectedProviders` in `Settings.tsx`: status and default model; Manage opens that provider; keys are never shown).
+- `ModelDropdown` is shared by cards, composer and provider settings. Use flat options with local `ProviderIcon` assets and fallbacks and accessible provider+ID labels (no provider headings, no remote SVGs). Manual IDs persist at `branchboard.added-models.v1`, separate from the five recents. Provider settings may pick unconfigured providers for setup, but generation selectors must still require connected, keyed or installed providers. Adding or selecting an ID never sends or tests anything. Keep normal Tab exit, combobox keys, first-Escape dismissal and mobile viewport bounds.
+
+## Panels, windows, launcher and header
+
+- Persistent panels mount in `WorkspacePanelHost` beside the sidebar. Models and Settings are independent: one docked panel, many floating panels, at most one snapped panel.
+  - First open docks. Another open panel floats. Opening an open panel raises it. Docking swaps the previous docked panel to floating. Snapping releases the dock. Maximize fills the desk and releases the dock.
+  - Snap left/right/top/bottom moves the canvas to the opposite half, never under the window.
+  - Use the window registry, dirty-form navigation, target board/node/message IDs and stale-async guards.
+  - The desktop canvas stays usable. Below 820px usable width, open panels become full-stage sheets and the workspace is inert, not unmounted. Opening or restoring panels never resets the viewport.
+  - Keep focus and z-order, drag/resize bounds, 320x280 minimums and 44px controls.
+  - Save only mode and last floating bounds per panel (`branchboard.windows.v1`). Never save open state, maximized state, drafts or keys.
+  - Menus, model pickers, command palettes and confirmations are transient and sit above windows. Escape closes menus before their panel and restores focus. Use `IconButton` with accessible labels. Canvas shortcuts ignore panel controls.
+  - Panel window controls: "Back to canvas" plus one "Window options" menu (maximize/restore, dock/pop out, snap halves).
+- The launcher (`src/components/Launcher.tsx`; Ctrl/Command K or the header Search) is the one search entry for actions, canvases, cards and saved messages/notes. There is no separate history-search window.
+  - It opens as an M3 docked search view anchored to the header search bar (`.header-search`, `placement="anchor"` on the transient Modal). The field covers the bar, the view is never wider than the bar (unless the bar is an icon), results drop below, a press outside closes it. A leading `>` shows only commands. "Search saved content" scopes it to messages and notes.
+  - Keep the region name "Command palette", the combobox name "Search commands and nodes", and option names equal to the command labels. Content options never exactly match a command label. Search is memoized and reads only `boards` from the store.
+- Header search centers on the full window using measured header/control bounds, including while the sidebar resizes. Shrink it symmetrically or use the compact control when space runs out. Never overlap controls or reset the canvas. Keep the "Search" accessible name. Capture the panel opener's focus before the host makes the workspace inert, and restore it afterward without stealing focus from a new panel or command target.
+- Settings and Help: readable hierarchy, progressive details, keyboard-accessible disclosures and tabs; keep real actions and focus restoration.
+- Palettes (`src/palettes.ts`): apply all semantic surface, text and accent roles, not just a seed. Built-ins are `layered` (`layeredSurfaces` derives the five elevation steps). Custom palettes keep the original surface mapping unless `layered` is set (new copies set it; the editor has a "Layered surfaces" toggle). Built-ins are read-only. Edits stay in memory until Save, with dirty-navigation and discard restoration. Validate color-only data, keep unreadable storage, show quota errors and contrast warnings, never recolor saved card data. Attribution is in `docs/palette-sources.md`.
+- Custom palettes are discoverable in four places: Settings → Appearance ("Create your own palette" plus a one-line invitation), the search command "Create a color palette" (`requestPaletteEditor` in `PaletteSettings.tsx`), Tips & shortcuts section 08, and the tour's "Make it yours" step before Models.
+
+## Look and feel
+
+- Style: Material 3 Expressive with a Gemini-like feel. Use Material semantic color roles and the tokens in `src/design.css`, which loads last and is the single source of truth.
+- Elevation order, low to high: page `surface` < canvas `surface-container-low` < cards `surface-container` < floating bars `surface-container-high` (message bar, board tools, view controls, token island, annotation toolbar, selection bar, connection popup) < popups `surface-container-highest`. Use the `--elevation-*` aliases.
+- Radii (four only): `--radius-chip` 8, `--radius-field` 12 (fields, menu rows), `--radius-card` 20 (cards, popups, panels, two-row bars), `--radius-full` (buttons, single-row bars).
+- Type sizes (five only): `--type-small` 12, `--type-body` 14, `--type-large` 16, `--type-title` 22, `--type-display` 32 (only the empty-canvas greeting).
+- Selects are filled rounded fields. Focus is one 2px ring. `kbd` uses the UI font.
+- Never use ALL-CAPS tracked labels, " · " meta strings or arrow-suffixed buttons. Never use decorative gradients; the assistant marker, streaming ring and greeting word use the solid primary color.
+- CSS rules: define each selector once. Add properties to the existing rule (the last file that defines it wins) instead of redefining it elsewhere. Use `!important` only to beat inline styles (React Flow, window drag) and for reduced-motion or inert states.
+- Popups (menus, model picker, launcher, transient dialogs) share one surface in `src/popups.css` (`--popup-*` tokens). Change popups there, not per component.
+- The logo uses the pinned `--brand-container` colors and never follows the active palette. Neutral surfaces and the sage default palette stay.
+- Fonts are bundled locally. Assets must not need remote fonts or images. Workspace data never contains credentials.
+- Shell: a 64px small top app bar with a title-large canvas title. A navigation drawer with 56px full-shape items that collapses to a 64px rail on desktop; its destinations keep 44px targets behind a 48x32 pill indicator and never cause horizontal scrolling. At 700px and below there is no rail: the sidebar is a modal drawer (session-only, always starts closed) opened by "Open navigation" in the header or in a full-screen panel sheet. Escape, the scrim, choosing a canvas or opening a panel closes it.
+- Collapsed canvas numbers stay centered in 44px targets, with no inline Favorite/Delete controls and no horizontal scrolling.
+- New installations follow the system theme. Saved light/dark/system choices at `branchboard.theme` are respected.
+- Keep canvas tools contextual and mobile navigation readable.
+
+## Motion
+
+- Motion code: `src/motion.ts`, `src/motion.css`, `components/Motion.tsx`. Use the published Material 3 Expressive web tokens as they are: spatial curves at 350/500/650 ms for geometry, effects curves at 150/200/300 ms for opacity and color. Never mix the two families or invent curves.
+- Honor reduced motion in CSS and JavaScript.
+- Presence keeps the real subtree only for the exit animation: remove roles and events, make it inert, release panel guards, restore previews and abort explicit model tests when the logical close happens. Reopening mounts a fresh form, cancels stale timers and never revives discarded keys or drafts. Never clone provider-form DOM or serialize exit state.
+- Keep focus return, dirty navigation and viewport bounds. Measure popup layout without animated transforms.
+- Node motion is presentation only: never animate React Flow positioning, direct drag/resize/ports or streaming tokens, and never save in-between animation sizes. Toolbar controls become inert as soon as they collapse.
+- Test motion-enabled enter, exit and reversal, and also reduced motion.
+
+## First-run tour, offline and error pages
+
+- Tour (`src/tour.ts` steps and placement, `src/components/Tour.tsx`, `src/tour.css`): it spotlights live UI by selector. Keep those selectors stable or update the steps. A step whose target is missing is skipped.
+  - It is modal (traps Tab, silences app shortcuts) except in setup mode, where "Connect a model" lifts the dimming, opens Models and waits for a configured provider before resuming.
+  - Finishing or skipping stores `branchboard.tour = done` (unreadable storage counts as seen).
+  - Playwright's default `storageState` pre-marks it as seen. Only `tests/e2e/tour.spec.ts` starts fresh. Custom contexts and scripts must set the key themselves.
+- Offline: `src/connection.ts` (`useConnection`, from `navigator.onLine` and online/offline events) drives `components/ConnectionNotice.tsx`, a slim `role="status"` banner across the top of `.canvas-area` ("You're offline. Your canvases are saved on this device." and, for 3.5 s, "Back online. Syncing your changes…"). While it shows, `body[data-offline]` moves the board tools, token pill and annotation panel down by its height.
+  - A failed chat request while offline counts as a network problem in `friendlyError`. Background model checks pause offline.
+  - The production build writes `dist/sw.js` (template `scripts/sw.template.js`, filled with the hashed asset list by the `offlineShell` plugin in `vite.config.ts`, registered in `src/main.tsx` in production only). It caches the app shell, serves navigations network-first with the cached `index.html` as the offline fallback, and handles only same-origin GETs. So `/api` and other origins (Supabase, providers) always use the network, and no account data or answers are cached. `vercel.json` serves `/sw.js` with `Cache-Control: no-cache`.
+  - Hosted `startSync` opens the device's own copy when the first sync fails offline, and syncs on the `online` event.
+- Error pages: the server sends every path to the SPA. `App.tsx` answers `/` and shows `NotFound` for anything else. `AppErrorBoundary` (`components/ErrorPages.tsx`, wrapped in `main.tsx`) replaces a render crash with a recovery page that can download the raw saved workspace. `public/500.html` is Vercel's static platform-error page (no scripts, no remote assets). `?crash-test` throws only when the build sets `VITE_E2E_CRASH_HOOK=1` (Playwright's hosted server).
+
+## Local server and security
+
+- Credentials stay on the server.
+  - `GET /api/config` returns public provider config, status and model IDs, never keys.
+  - `POST /api/config` takes a validated provider patch (and legacy `{ apiKey }`), saved atomically with owner-only permissions.
+  - `POST /api/chat` takes `{ provider, model, messages }`. Endpoint URLs come only from validated server config. The response is SSE JSON events: `{ token }`, `{ done: true }` or `{ error }`.
+  - Unknown API routes return JSON 404, not the SPA.
+- Never enable permissive CORS. Keep same-origin checks, body and message limits, concurrent-stream limits, timeouts and disconnect cancellation. The server is local-only by default.
+- The dev API proxy must keep the browser's Host (`changeOrigin: false`) so settings and chat POSTs pass the same-origin check. Test the real Vite proxy, not only direct API calls.
+
+## Hosted mode
+
+Hosted mode is `createApp({ hosted })`, wired from the environment in `server/config.ts`, with the Vercel entry `api/index.ts`.
+
+- **Auth:** every `/api/*` route needs `Authorization: Bearer <Supabase access token>`, checked locally against the project JWKS (`server/auth.ts`: issuer `<SUPABASE_URL>/auth/v1`, audience `authenticated`, ES256/RS256, no anonymous users).
+  - Missing token → 401 `{ code: 'signed_out' }`. Invalid or expired → 401 `{ code: 'expired' }`.
+  - Other 401s (provider not configured) have no `code`. The browser (`apiFetch` in `src/api.ts`) signs out only on a coded 401. Every browser call to `/api` goes through `apiFetch`.
+- **Keys:** provider settings load per request from the user's `provider_credentials` rows through a Supabase client carrying **the user's token**, so row-level security is the isolation. No service-role key is used for this. Keys are sealed with AES-256-GCM (`server/secrets.ts`, `BRANCHBOARD_ENCRYPTION_KEY`, AAD `<user_id>:<provider>`) and never leave the server. Preview and production share one database, so they must share one encryption key.
+- **SSRF:** Ollama and `/api/providers/ollama/test` are unavailable (404; the provider is `localOnly` and hidden in the UI). Built-in providers are pinned to official endpoints. `custom` and `ollama_cloud` endpoints must be public HTTPS (`server/egress.ts`), checked on save and before every request. Hosted fetches refuse redirects.
+- **Hosts:** the allowlist is loopback + `BRANCHBOARD_ALLOWED_HOSTS` + this deployment's `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL` and `VERCEL_URL`. Never allow a `*.vercel.app` suffix.
+- **Stream limits:** `acquire_stream_lease` allows 5 running requests per user and at most one model test, across serverless instances. Release each lease from `waitUntil` (`@vercel/functions`) when the response closes or finishes, because work after a response is lost on Vercel. Leases also expire after timeout + 30 s. Chat timeout is 180 s (fits Vercel Hobby's 300 s `maxDuration`). `supportsCancellation` lets a browser disconnect abort the upstream request.
+- **Database:** the schema lives in `supabase/migrations/` (apply in order; regenerate `src/supabase.types.ts` after each). Every table has RLS with `to authenticated` policies like `(select auth.uid()) = user_id`, and nothing is granted to `anon`. Functions pin `search_path = ''`. Run the Supabase security and performance advisors after every migration.
+- **Canvas sync** (`src/sync.ts`, pure logic in `src/syncCore.ts`):
+  - The browser keeps its local copy and syncs boards per row with a revision check. When both sides changed, the server version keeps its place and the local one becomes a "conflict copy". The screen after sign-in lets the person pick a version.
+  - Organization and current canvas are last-writer-wins in `workspace_meta`. Selection and drag state are not synced. Snapshots stay per device.
+  - `branchboard.sync.v1` records which account owns the local copy. When another account signs in on the same browser, the previous owner's workspace, sync record and snapshots move to `<key>:<user id>` and the page reloads. They come back when that owner signs in again and are never uploaded to or shown in another account.
+  - Sign-out syncs, warns about unsynced changes, stops autosave, sets the account's snapshots aside the same way and clears the workspace copy.
+- **Sign-in UI:** `components/SignIn.tsx` is the full sign-in page: Google/GitHub, plain error messages (`authMessage` in `src/auth.ts`), Cloudflare Turnstile for guests, and "Continue without an account". `components/AccountMenu.tsx` (header avatar, far right of `.header-right`) opens `components/AccountPanel.tsx` (`Modal kind="account"`): profile, linked sign-in methods (link/unlink via manual linking), export (the normal workspace backup, never keys), sign out everywhere, delete account (typed confirmation → `DELETE /api/account`). OAuth providers are listed once in `src/auth.ts` (`oauthProviders`). The tour starts after sign-in.
+- **Guests** are Supabase anonymous users (`is_anonymous` claim). They may save encrypted keys and stream, but restrictive RLS refuses their `boards` and `workspace_meta` writes, so guest canvases stay on the device (`startGuest` in `src/sync.ts` marks the local copy `guest`). Upgrading (link a provider, or add an email) keeps the same user ID, so the next sync uploads the device's canvases. A guest who signs in to a different existing account is asked before their canvases are added. `public.delete_idle_guests()` (security definer, callable only by pg_cron) deletes guests idle for 30 days, nightly. The header shows "Sign in to sync" for guests.
+- **Delete account:** `DELETE /api/account` deletes only the verified caller through the Supabase admin API with `SUPABASE_SECRET_KEY` (`sb_secret_…`, server env only, its only use). Without it the route answers 503. Deleting cascades to every row of that user. The browser then removes the account's local copies (`forgetAccountOnDevice`).
+
+## QA protocol
 
 After implementing any feature:
 
-1. Run the screenshot script (scripts/screenshot.mjs)
-2. Look at the output
-3. Fix visual issues and non-functional elements
-4. Re-screenshot to verify
-   Do NOT consider a feature done until the screenshot looks correct.
+1. Run the screenshot script: `scripts/screenshot.mjs` (the dev server must be running).
+2. Look at the output images.
+3. Fix visual problems and controls that do nothing.
+4. Take screenshots again to check.
+
+Do **not** call a feature done until the screenshots look right.
+
+## Before you say you are done
+
+- [ ] `npm run build` passes with no TypeScript errors.
+- [ ] `npm test` passes.
+- [ ] `npm run test:e2e` passes (graph, saving, streaming or interaction changes always need it).
+- [ ] New server imports end in `.js`.
+- [ ] No secrets, `.env` files or test output are staged.
+- [ ] For UI changes: you looked at fresh screenshots.
