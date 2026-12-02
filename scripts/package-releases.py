@@ -20,7 +20,7 @@ SOURCE_PATHS = ['src', 'server', 'public', 'tests', 'scripts', 'docs',
     'package.json', 'package-lock.json', 'index.html', 'tsconfig.json',
     'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', '.env.example',
     '.gitignore', '.prettierignore', '.prettierrc.json', 'README.md', 'AGENTS.md',
-    'CHANGELOG.md', 'PROGRESS.md', 'SPEC.md']
+    'CHANGELOG.md']
 RUNTIME_PATHS = ['dist', 'dist-server', 'package.json', 'package-lock.json', 'README.md', '.env.example']
 
 
