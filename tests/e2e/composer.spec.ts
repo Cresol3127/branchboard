@@ -200,19 +200,25 @@ test('one unzoomed composer preserves per-node and per-board drafts and requires
   await expect(input).toHaveCount(1);
   await expect(page.locator('.react-flow__node textarea')).toHaveCount(0);
   await input.fill('New chat draft');
+  // A draft follows you to a destination that has none of its own.
   await destination.selectOption('alpha');
+  await expect(input).toHaveValue('New chat draft');
   await input.fill('Alpha draft');
   await input.press('Shift+Enter');
   await input.pressSequentially('Second line');
   await expect(input).toHaveValue('Alpha draft\nSecond line');
   await destination.selectOption('beta');
+  await expect(input).toHaveValue('Alpha draft\nSecond line');
   await input.fill('Beta draft');
   await destination.selectOption('');
-  await expect(input).toHaveValue('New chat draft');
+  await expect(input).toHaveValue('Beta draft');
+  await input.fill('New chat draft');
   await command(page, 'Switch canvas: Other board');
   await input.fill('Other board draft');
   await command(page, 'Switch canvas: Composer board');
+  await expect(input).toHaveValue('New chat draft');
   await destination.selectOption('alpha');
+  await input.fill('Alpha draft\nSecond line');
   await expect(input).toHaveValue('Alpha draft\nSecond line');
   await page
     .locator('[data-id="beta"] .node-bottom-actions')
@@ -222,7 +228,8 @@ test('one unzoomed composer preserves per-node and per-board drafts and requires
   await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
   await expect(page.locator('#composer-status')).toContainText('Pick one card to reply to.');
   await destination.selectOption('beta');
-  await expect(input).toHaveValue('Beta draft');
+  await expect(input).toHaveValue('Alpha draft\nSecond line');
+  await input.fill('Beta draft');
   await input.press('Enter');
   await expect(page.locator('[data-id="beta"] .message.assistant')).toContainText(
     'Composer test reply',
@@ -231,7 +238,7 @@ test('one unzoomed composer preserves per-node and per-board drafts and requires
   await expect(input).toHaveValue('');
   expect(calls).toHaveLength(1);
   await destination.selectOption('alpha');
-  await expect(input).toHaveValue('Alpha draft\nSecond line');
+  await input.fill('Alpha draft\nSecond line');
   const before = await input.boundingBox();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   expect((await input.boundingBox())!.width).toBe(before!.width);
@@ -299,14 +306,14 @@ test('streaming stop follows the chosen destination across board switches and pr
     await command(page, 'Switch canvas: Composer board');
     await page.setViewportSize({ width: 390, height: 844 });
     await destination.selectOption('alpha');
-    await expect(input).toHaveValue('Next Alpha message');
+    await expect(input).toHaveValue('Keep Beta draft');
     await expect(input).toBeInViewport();
     await expect(
       page.getByRole('button', { name: 'Stop generating', exact: true }),
     ).toBeInViewport();
     await page.getByRole('button', { name: 'Stop generating', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
-    await expect(input).toHaveValue('Next Alpha message');
+    await expect(input).toHaveValue('Keep Beta draft');
     await expect(page.locator('[data-id="alpha"] .message.user')).toHaveText(/Start streaming/);
     await destination.selectOption('beta');
     await expect(input).toHaveValue('Keep Beta draft');
@@ -384,4 +391,19 @@ test('two answered cards merge and ask in one send, with a labelled selection ba
   await command(page, 'Undo');
   await expect(page.locator('.react-flow__node-chat')).toHaveCount(2);
   await expect(page.locator('.react-flow__edge')).toHaveCount(0);
+});
+
+test('a draft follows you when Branch changes where the message will go', async ({ page }) => {
+  await setup(page);
+  const input = page.getByRole('textbox', { name: 'Message', exact: true });
+  await input.fill('First question');
+  await input.press('Enter');
+  await expect(page.locator('.message.assistant')).toContainText('Composer test reply');
+  await input.fill('Half-written follow-up');
+  await page
+    .locator('.react-flow__node-chat.selected .card-strip')
+    .getByRole('button', { name: 'Branch', exact: true })
+    .click();
+  await expect(input).toHaveValue('Half-written follow-up');
+  await expect(page.locator('.react-flow__node-chat')).toHaveCount(4);
 });
