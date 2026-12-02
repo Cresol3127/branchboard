@@ -289,25 +289,33 @@ describe('unified message bar routing and drafts', () => {
   it('creates a fresh chat and sends in one undo step, consuming only its new-chat draft', async () => {
     const s = store.useStore.getState();
     const boardId = board().id;
+    const other = s.addNode('chat', { x: 600, y: 0 });
+    s.nodesChange([{ type: 'select', id: other, selected: false }]);
+    store.useStore.setState({ past: [], future: [] });
     s.setComposerDraft(boardId, null, 'First question');
-    s.setComposerDraft(boardId, 'other', 'Keep me');
+    s.setComposerDraft(boardId, other, 'Keep me');
     const id = s.sendComposerMessage(boardId, null, 'First question', { x: 40, y: 80 });
     expect(id).toBeTruthy();
-    expect(board().nodes).toHaveLength(1);
-    expect(board().nodes[0]).toMatchObject({ id, position: { x: 40, y: 80 }, selected: true });
+    expect(board().nodes).toHaveLength(2);
+    expect(board().nodes.find((n) => n.id === id)).toMatchObject({
+      position: { x: 40, y: 80 },
+      selected: true,
+    });
     expect(board().edges).toHaveLength(0);
     expect(store.useStore.getState().past).toHaveLength(1);
     expect(store.useStore.getState().composerDrafts[draftKey(boardId, null)]).toBeUndefined();
-    expect(store.useStore.getState().composerDrafts[draftKey(boardId, 'other')]).toBe('Keep me');
+    expect(store.useStore.getState().composerDrafts[draftKey(boardId, other)]).toBe('Keep me');
+    expect(store.useStore.getState().composerDrafts[draftKey(boardId, id!)]).toBeUndefined();
     await settled();
-    expect(board().nodes[0].data.messages.map((m) => m.content)).toEqual([
-      'First question',
-      'Test reply',
-    ]);
+    expect(
+      board()
+        .nodes.find((n) => n.id === id)!
+        .data.messages.map((m) => m.content),
+    ).toEqual(['First question', 'Test reply']);
     s.undo();
-    expect(board().nodes).toHaveLength(0);
+    expect(board().nodes).toHaveLength(1);
     s.redo();
-    expect(board().nodes[0].data.messages).toHaveLength(2);
+    expect(board().nodes.find((n) => n.id === id)!.data.messages).toHaveLength(2);
   });
   it('keeps new-chat model choices per canvas and sends with the exact chosen provider/model in one undo step', async () => {
     const s = store.useStore.getState();
@@ -1639,5 +1647,40 @@ describe('disconnecting', () => {
     const edge = board().edges.find((e) => e.target === chat)!;
     expect(isEdgeLocked(edge, board().nodes)).toBe(false);
     expect(s.disconnect(edge.id)).toBe(true);
+  });
+});
+
+describe('drafts follow the person', () => {
+  it('moves a draft when Branch changes the destination, but never over another draft', () => {
+    const s0 = store.useStore.getState();
+    const boardId = board().id;
+    const a = s0.addNode('chat', { x: 0, y: 0 });
+    store.useStore.getState().updateNode(a, {
+      messages: [
+        { id: 'q', role: 'user', content: 'Q' },
+        { id: 'r', role: 'assistant', content: 'R' },
+      ],
+    });
+    store.useStore.getState().setComposerDraft(boardId, a, 'follow-up');
+    const child = store.useStore.getState().branch(a);
+    const drafts = () => store.useStore.getState().composerDrafts;
+    expect(drafts()[draftKey(boardId, child!)]).toBe('follow-up');
+    expect(drafts()[draftKey(boardId, a)]).toBeUndefined();
+    // Going back to a card that has its own draft leaves both texts where they are.
+    store.useStore.getState().setComposerDraft(boardId, a, 'parent draft');
+    store.useStore.getState().nodesChange([
+      { type: 'select', id: child!, selected: false },
+      { type: 'select', id: a, selected: true },
+    ]);
+    expect(drafts()[draftKey(boardId, a)]).toBe('parent draft');
+    expect(drafts()[draftKey(boardId, child!)]).toBe('follow-up');
+  });
+  it('drops drafts of deleted cards and saves the rest on this device only', () => {
+    const boardId = board().id;
+    const a = store.useStore.getState().addNode('chat', { x: 0, y: 0 });
+    store.useStore.getState().setComposerDraft(boardId, a, 'doomed');
+    store.useStore.getState().removeSelected();
+    expect(store.useStore.getState().composerDrafts[draftKey(boardId, a)]).toBeUndefined();
+    expect(JSON.stringify(store.workspaceBackup())).not.toContain('doomed');
   });
 });

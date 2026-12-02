@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- A half-written message now follows you: when Branch or picking another card changes where it will
+  go, the text moves along unless that card already has its own draft. Drafts also survive a reload
+  on this device.
 - Sync conflicts now open a screen after sign-in listing each canvas changed on two devices, with
   Use this device, Use other device and Keep both. Empty canvases no longer create conflict copies.
 - Phone layout: a small token pill beside the board tools that opens as a sheet, a one-row message

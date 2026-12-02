@@ -42,10 +42,14 @@ import {
 import { validateAnnotations } from './annotations';
 import {
   awaitsReply,
+  carryDraft,
   composerTarget,
   destinationId,
   draftKey,
   isUsedConversation,
+  loadDrafts,
+  pruneDrafts,
+  saveDrafts,
 } from './composer';
 import { isProviderId, type AIConfig, type ProviderId, type PublicProvider } from './providers';
 import type { ModelDiscoveryState } from './modelDiscovery';
@@ -860,9 +864,10 @@ export const useStore = create<State>((set, get) => {
     }));
     if (changed) set({ toast: `${provider.name} is connected. New questions now use ${model}.` });
   };
+  const initialWorkspace = loadWorkspace();
   return {
-    ...loadWorkspace(),
-    composerDrafts: {},
+    ...initialWorkspace,
+    composerDrafts: loadDrafts(initialWorkspace.boards),
     composerModels: {},
     branchModels: {},
     ...loadModelPreferences(),
@@ -2024,6 +2029,55 @@ useStore.subscribe((s, previous) => {
   }
 });
 if (typeof window !== 'undefined') window.addEventListener('pagehide', saveWorkspace);
+
+/**
+ * Drafts follow the person. Sending moves the selection to a new card, and the sent text must not
+ * follow it there, so the send action switches carrying off while it runs.
+ */
+let suppressCarry = false;
+const sendWithoutCarry = useStore.getState().sendComposerMessage;
+useStore.setState({
+  sendComposerMessage: (...args) => {
+    suppressCarry = true;
+    try {
+      return sendWithoutCarry(...args);
+    } finally {
+      suppressCarry = false;
+    }
+  },
+});
+/** The last real destination per canvas. Choosing between several cards is neutral: it neither
+ * receives a draft nor forgets where the text came from. */
+const lastDestination = new Map<string, string | null>();
+let draftTimer: ReturnType<typeof setTimeout>;
+useStore.subscribe((s, previous) => {
+  if (s.boards !== previous.boards || s.currentId !== previous.currentId) {
+    const board = currentBoard(s);
+    const target = composerTarget(board, s.streaming);
+    if (target.kind !== 'choose') {
+      const to = destinationId(target);
+      const from = lastDestination.get(board.id);
+      lastDestination.set(board.id, to);
+      if (!suppressCarry && from !== undefined && from !== to) {
+        const next = carryDraft(s.composerDrafts, board.id, from, to);
+        if (next !== s.composerDrafts) useStore.setState({ composerDrafts: next });
+      }
+    }
+    const ids = (b: Board) => b.nodes.length;
+    const previousBoard = previous.boards.find((b) => b.id === board.id);
+    if (!previousBoard || ids(previousBoard) !== ids(board)) {
+      const pruned = pruneDrafts(useStore.getState().composerDrafts, s.boards);
+      if (pruned !== useStore.getState().composerDrafts)
+        useStore.setState({ composerDrafts: pruned });
+    }
+  }
+  if (s.composerDrafts !== previous.composerDrafts) {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => saveDrafts(useStore.getState().composerDrafts), 400);
+  }
+});
+if (typeof window !== 'undefined')
+  window.addEventListener('pagehide', () => saveDrafts(useStore.getState().composerDrafts));
 
 /** Sign-out: stop writing this workspace to the device before its local copy is removed. */
 export function stopWorkspaceSaving() {

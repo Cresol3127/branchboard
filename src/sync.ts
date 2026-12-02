@@ -51,6 +51,7 @@ export const useSync = create<{
 const RECORD_KEY = 'branchboard.sync.v1';
 const WORKSPACE_KEY = 'branchboard.workspace.v1';
 const SNAPSHOT_KEY = 'branchboard.snapshots.v1';
+const DRAFTS_KEY = 'branchboard.drafts.v1';
 
 /**
  * Device data that belongs to one account is set aside under `<key>:<user id>` when another
@@ -67,7 +68,7 @@ function stash(userId: string, keys: string[]) {
 }
 function unstash(userId: string) {
   let restored = false;
-  for (const key of [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY]) {
+  for (const key of [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY, DRAFTS_KEY]) {
     const value = localStorage.getItem(`${key}:${userId}`);
     if (value === null) continue;
     localStorage.setItem(key, value);
@@ -86,7 +87,7 @@ function switchLocalOwner(userId: string) {
     if (previous === userId) return false;
     if (previous) {
       stopWorkspaceSaving();
-      stash(previous, [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY]);
+      stash(previous, [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY, DRAFTS_KEY]);
     }
     const restored = unstash(userId);
     return Boolean(previous) || restored;
@@ -587,6 +588,7 @@ export function clearLocalWorkspace() {
     if (owner) stash(owner, [SNAPSHOT_KEY]);
     localStorage.removeItem(WORKSPACE_KEY);
     localStorage.removeItem(RECORD_KEY);
+    localStorage.removeItem(DRAFTS_KEY);
   } catch {
     /* Nothing more can be done when storage is unavailable. */
   }
@@ -596,7 +598,7 @@ export function clearLocalWorkspace() {
 export function forgetAccountOnDevice(userId: string) {
   stopWorkspaceSaving();
   try {
-    for (const key of [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY]) {
+    for (const key of [WORKSPACE_KEY, RECORD_KEY, SNAPSHOT_KEY, DRAFTS_KEY]) {
       localStorage.removeItem(`${key}:${userId}`);
       localStorage.removeItem(key);
     }
