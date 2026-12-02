@@ -179,7 +179,13 @@ test('supports Ollama connection testing, custom settings, key removal and node 
   await page.getByRole('option', { name: 'custom-model · Custom endpoint', exact: true }).click();
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('fail');
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(chat.getByRole('alert')).toContainText('Provider quota exceeded');
+  const notice = chat.getByRole('alert');
+  await expect(notice).toContainText('Your account is out of credit or quota');
+  // The provider's own words sit behind Details, never in the headline.
+  await expect(notice.locator('.error-title')).not.toContainText('Provider quota exceeded');
+  await expect(notice.locator('.error-details pre')).toBeHidden();
+  await notice.getByText('Details', { exact: true }).click();
+  await expect(notice.locator('.error-details pre')).toHaveText('Provider quota exceeded');
   await expect(chat.locator('.message.assistant')).toContainText('Partial response');
   await chat.getByRole('button', { name: 'Collapse node', exact: true }).click();
   await expect(chat.getByRole('img', { name: 'Generation failed', exact: true })).toBeVisible();

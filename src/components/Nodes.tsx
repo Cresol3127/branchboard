@@ -19,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { currentBoard, useStore } from '../store';
+import { ErrorNotice } from './ErrorNotice';
 import { canConnect, cardPosition } from '../graph';
 import { nodeLabel } from '../nodeLabel';
 import type { BoardNode } from '../types';
@@ -257,12 +258,7 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
           <span className="node-preview">{nodeLabel({ type, data })}</span>
           <div className="node-heading-actions nodrag">
             {type === 'chat' && data.error && (
-              <span
-                className="generation-error-dot"
-                role="img"
-                aria-label="Generation failed"
-                title={data.error}
-              />
+              <span className="generation-error-dot" role="img" aria-label="Generation failed" />
             )}
             {type !== 'group' && (
               <IconButton
@@ -374,9 +370,10 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
                     }}
                   />
                   {data.error && (
-                    <p role="alert" className="error">
-                      {data.error}
-                    </p>
+                    <ErrorNotice
+                      error={data.error}
+                      onRetry={streaming ? undefined : () => void state.generate(id)}
+                    />
                   )}
                 </div>
               </div>
