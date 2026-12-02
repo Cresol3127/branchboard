@@ -1,3 +1,4 @@
+import { captchaToken as captchaToken_ } from './captcha';
 import {
   createClient,
   type AuthError,
@@ -198,7 +199,22 @@ export async function signIn(provider: OAuthProvider, options: { link?: boolean 
   return result;
 }
 
-export const continueAsGuest = () => run('guest', () => supabase!.auth.signInAnonymously());
+export async function continueAsGuest() {
+  let captchaToken: string | undefined;
+  useAuth.setState({ pending: 'guest', error: '' });
+  try {
+    captchaToken = await captchaToken_();
+  } catch (error) {
+    useAuth.setState({ pending: null });
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'The captcha check failed.',
+    } as Result;
+  }
+  return run('guest', () =>
+    supabase!.auth.signInAnonymously(captchaToken ? { options: { captchaToken } } : undefined),
+  );
+}
 
 export async function identities(): Promise<UserIdentity[]> {
   if (!supabase) return [];
