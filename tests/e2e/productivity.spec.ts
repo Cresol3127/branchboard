@@ -95,10 +95,11 @@ test('whole-card dragging respects the threshold, controls, text selection, grou
   const alpha = page.locator('[data-id="alpha"]');
   const beta = page.locator('[data-id="beta"]');
   const text = alpha.locator('.markdown p').first();
+  const grip = alpha.locator('.card-grip');
   const initial = await position(alpha);
-  await drag(page, text, 2, 0);
+  await drag(page, grip, 2, 0);
   expect(await position(alpha)).toBe(initial);
-  await drag(page, text, 55, 80);
+  await drag(page, grip, 55, 80);
   await expect.poll(() => position(alpha)).not.toBe(initial);
   const moved = await position(alpha);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -108,7 +109,7 @@ test('whole-card dragging respects the threshold, controls, text selection, grou
   await alpha.getByRole('button', { name: /^Select model:/ }).click();
   await page.keyboard.press('Escape');
   expect(await position(alpha)).toBe(moved);
-  await page.getByRole('button', { name: 'Text selection mode', exact: true }).click();
+  // Dragging across text selects it, with no mode to switch on, and never moves the card.
   const line = await text.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
@@ -124,13 +125,12 @@ test('whole-card dragging respects the threshold, controls, text selection, grou
     0,
   );
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
-  await page.getByRole('button', { name: 'Text selection mode', exact: true }).click();
   await alpha.locator('.node-bottom-actions').click({ position: { x: 5, y: 12 } });
   await beta
     .locator('.node-bottom-actions')
     .click({ position: { x: 5, y: 12 }, modifiers: ['Shift'] });
   const beforeBeta = await position(beta);
-  await drag(page, text, 0, 60);
+  await drag(page, grip, 0, 60);
   await expect.poll(() => position(beta)).not.toBe(beforeBeta);
   const final = await position(alpha);
   await page.waitForTimeout(450);

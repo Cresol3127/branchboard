@@ -11,6 +11,7 @@ import {
   Copy,
   GitMerge,
   Link2,
+  Move,
   MoveVertical,
   Ungroup,
   MessageCircle,
@@ -440,6 +441,14 @@ export function CanvasNode({ id, data, selected, type }: NodeProps<BoardNode>) {
           >
             <MoreHorizontal size={16} />
           </IconButton>
+          <span
+            className="card-grip"
+            role="img"
+            aria-label="Drag to move this card"
+            title="Drag to move this card"
+          >
+            <Move size={16} aria-hidden="true" />
+          </span>
         </div>
       )}
       {type !== 'group' && <Anchors />}

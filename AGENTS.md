@@ -133,7 +133,7 @@ docs/                   deploy-vercel-supabase.md, palette-sources.md, gallery.m
 ## Canvas, cards and selection
 
 - Selection: Ctrl/Command-drag draws a selection rectangle. Shift-click toggles one card. Never create containers from a selection. Persistent group creation and context-inspection UI do not exist; do not add them.
-- Cards drag from their non-interactive surface after a 5px threshold. Put `nodrag` on controls only, not on the whole bottom-action padding. Key `T` turns on text selection. Touch scrolling must keep working.
+- Text in questions and answers (`.markdown`, also note previews) is `nodrag nopan` so a pointer drag selects and copies it. A card moves by the `.card-grip` move handle (bottom-right corner of its action row) or by any blank part of the card, after a 5px threshold. Put `nodrag` on controls and text only, not on the whole bottom-action padding. Key `T` still turns on text selection mode, which also stops card dragging. Touch scrolling must keep working.
 - New cards default to `CHAT_HEIGHT` (320px).
 - Placement: trees grow downward and stay balanced. A branch's first child sits directly below its parent. Siblings then alternate right, left, right (`fanLane` in `store.ts`: lanes 0, +1, -1, +2, -2). A merged child sits below all its parents, centered between them. Never place a new card under an existing card.
 - Reveal new cards with `historyTarget.reveal`: it pans the least needed and never changes zoom. Creating a card never refits the canvas, and an empty board is never auto-fitted when its first card appears.
@@ -149,7 +149,7 @@ docs/                   deploy-vercel-supabase.md, palette-sources.md, gallery.m
 - The header condenses to two lines (14px) once the answer scrolls (`.messages[data-scrolled]`). Long questions clamp to four lines on unselected cards.
 - Cards with several user turns keep the labelled thread layout.
 - A streaming answer follows the reader only while they are at the bottom. When it finishes and the reader never scrolled, the card returns to the start of the answer.
-- Answer markdown: h1/h2 16px, h3 and smaller 14px, body 14px/1.6, copyable code blocks (`.code-block`, language label, Copy), scrolling tables (`.table-scroll`), a quote style.
+- Answer markdown uses the card reading scale in `src/design.css` (`--card-body` 15px at 1.65, `--card-h1` 20px, `--card-h2` 18px, `--card-h3` 16px, `--card-code` 13px for code and tables; the question is 17px). Add new card text sizes there, not as one-off values. Copyable code blocks (`.code-block`, language label, Copy), scrolling tables (`.table-scroll`), a quote style.
 - Keep these names stable (tests and export use them): `.message.user`, `.message.assistant`, `.markdown`, `.messages`, and the message-action names. Export hides `.code-copy` and `.node-bottom-actions`.
 - Bottom row: model chip, then Copy answer and Regenerate (Retry after an error) in `.card-actions` (shown on hover, focus or selection, always on touch), then Collapse and More.
 - Card strip (`.card-strip` in `Nodes.tsx`): "Root", "Depth N" or "Merge of N", a status ("Empty", "Waiting for an answer", "Generating", "Answered", "Failed"; `role="status"`), and the labelled buttons Branch and Merge (group "Card structure"). Branch is disabled while generating. `cardPosition` in `src/graph.ts` computes the label: question steps above the card count, notes do not, "Merge of N" needs two or more chat parents. Notes keep Merge in their footer.

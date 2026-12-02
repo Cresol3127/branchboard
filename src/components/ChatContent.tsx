@@ -144,7 +144,7 @@ export function ChatContent({
           data-message-id={question.id}
           tabIndex={-1}
         >
-          <div className="markdown question-text">
+          <div className="markdown question-text nodrag nopan">
             <MessageMarkdown text={question.content} />
           </div>
           <MessageTools message={question} busy={busy} onBranch={onBranch} onEdit={onEdit} />
@@ -157,7 +157,7 @@ export function ChatContent({
             tabIndex={-1}
           >
             <MessageTools message={m} busy={busy} onBranch={onBranch} onEdit={onEdit} />
-            <div className="markdown">
+            <div className="markdown nodrag nopan">
               <MessageMarkdown text={answerText(m)} />
             </div>
           </article>
@@ -180,7 +180,7 @@ export function ChatContent({
             </span>
             <MessageTools message={m} busy={busy} onBranch={onBranch} onEdit={onEdit} />
           </div>
-          <div className="markdown">
+          <div className="markdown nodrag nopan">
             <MessageMarkdown text={answerText(m)} />
           </div>
         </div>

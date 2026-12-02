@@ -139,7 +139,7 @@ export function NoteContent({
               }}
             />
           ) : (
-            <div className="note-preview markdown">
+            <div className="note-preview markdown nodrag nopan">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 skipHtml

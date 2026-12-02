@@ -33,6 +33,12 @@
   --type-large: 16px;
   --type-title: 22px;
   --type-display: 32px;
+  /* Reading sizes inside cards: answers and notes are read, so they sit above the UI size. */
+  --card-body: 15px;
+  --card-code: 13px;
+  --card-h1: 20px;
+  --card-h2: 18px;
+  --card-h3: 16px;
   --md-type-title-large: var(--type-title);
   --md-type-title-medium: var(--type-large);
   --md-type-body-large: var(--type-large);
@@ -272,10 +278,10 @@ kbd {
 .messages[data-scrolled='true'] .card-question {
   box-shadow: 0 1px 0 var(--md-sys-color-outline-variant);
 }
-.markdown.question-text {
+.board-node .markdown.question-text {
   flex: 1;
   min-width: 0;
-  font-size: var(--type-large);
+  font-size: 17px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--text);
@@ -402,15 +408,31 @@ kbd {
 .markdown blockquote {
   margin: 0 0 10px;
 }
-.markdown :is(h1, h2) {
+.board-node .markdown {
+  font-size: var(--card-body);
+  line-height: 1.65;
+}
+.markdown h1 {
+  margin: 20px 0 8px;
+  font-size: var(--card-h1);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.markdown h2 {
   margin: 18px 0 6px;
-  font-size: var(--type-large);
+  font-size: var(--card-h2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.markdown h3 {
+  margin: 14px 0 4px;
+  font-size: var(--card-h3);
   font-weight: 600;
   line-height: 1.35;
 }
-.markdown :is(h3, h4, h5, h6) {
+.markdown :is(h4, h5, h6) {
   margin: 14px 0 4px;
-  font-size: var(--type-body);
+  font-size: var(--card-body);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -486,7 +508,7 @@ kbd {
   border-radius: 0;
   background: transparent;
   overflow-x: auto;
-  font-size: var(--type-small);
+  font-size: var(--card-code);
   line-height: 1.55;
   tab-size: 2;
   scrollbar-width: thin;
@@ -505,7 +527,7 @@ kbd {
   display: table;
   min-width: 100%;
   border-collapse: collapse;
-  font-size: var(--type-small);
+  font-size: var(--card-code);
   line-height: 1.45;
 }
 .markdown :is(th, td) {
@@ -1379,4 +1401,28 @@ body[data-offline] .canvas-area :is(.board-tools, .token-island, .annotation-pan
   .connection-notice {
     animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
   }
+}
+
+/* Text in questions and answers is selectable with the pointer (and copyable); a card moves by
+   its handle in the bottom-right corner, or by any blank part of the card. */
+.markdown {
+  cursor: text;
+}
+.card-grip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  color: var(--md-sys-color-on-surface-variant, var(--muted));
+  cursor: grab;
+  touch-action: none;
+}
+.card-grip:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface, var(--text)) 8%, transparent);
+}
+.react-flow__node.dragging .card-grip {
+  cursor: grabbing;
 }
