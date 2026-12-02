@@ -1,10 +1,8 @@
 [
   {
-    "version": "1.19.0",
+    "version": "1.19.1",
     "items": [
-      "Select text in questions and answers by dragging across it, then copy it.",
-      "Move a card with the new handle in its bottom-right corner.",
-      "Clearer type scale: larger answers, headings, code and tables."
+      "Resize a card with the new round button on its bottom-right corner."
     ]
   },
   {
