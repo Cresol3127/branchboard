@@ -5,7 +5,12 @@ context, and work with several AI providers from one workspace.
 
 **Try it live: [branchboard-five.vercel.app](https://branchboard-five.vercel.app)**
 
-[![BranchBoard sample canvas](docs/images/sample-canvas-dark.png)](docs/gallery.md)
+<a href="docs/gallery.md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/sample-canvas-dark.png">
+    <img src="docs/images/sample-canvas-light.png" alt="BranchBoard sample canvas">
+  </picture>
+</a>
 
 More screenshots in the [gallery](docs/gallery.md).
 
