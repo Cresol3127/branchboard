@@ -17,7 +17,7 @@ describe('complete built-in palettes', () => {
   it('uses the sage reference tones until a palette is chosen', () => {
     for (const dark of [false, true])
       expect(paletteTokens(undefined, dark)).toEqual(sageTokens(dark));
-    expect(paletteTokens(undefined, true)['--md-sys-color-surface-container-low']).toBe('#171a17');
+    expect(paletteTokens(undefined, true)['--md-sys-color-surface-container-low']).toBe('#121415');
     expect(paletteTokens(undefined, false)['--md-sys-color-primary']).toBe('#3d684b');
   });
   const lightness = (hex: string) => lstarFromArgb(argbFromHex(hex));

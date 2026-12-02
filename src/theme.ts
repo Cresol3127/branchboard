@@ -47,13 +47,16 @@ export function sageTokens(dark: boolean): Record<string, string> {
     ...(dark
       ? {
           '--md-sys-color-primary': '#7fd3a0',
-          '--md-sys-color-surface': '#111411',
-          '--md-sys-color-background': '#111411',
-          '--md-sys-color-surface-container-lowest': '#0c0f0c',
-          '--md-sys-color-surface-container-low': '#171a17',
-          '--md-sys-color-surface-container': '#1d211d',
-          '--md-sys-color-surface-container-high': '#242824',
-          '--md-sys-color-surface-container-highest': '#2b302b',
+          // Near-neutral, slightly cool greys: sage shows only in accents and selected rows.
+          '--md-sys-color-surface': '#0e0f10',
+          '--md-sys-color-background': '#0e0f10',
+          '--md-sys-color-surface-container-lowest': '#0a0b0c',
+          '--md-sys-color-surface-container-low': '#121415',
+          '--md-sys-color-surface-container': '#171a1b',
+          '--md-sys-color-surface-container-high': '#1d1f20',
+          '--md-sys-color-surface-container-highest': '#242728',
+          '--md-sys-color-primary-container': '#2c3c31',
+          '--md-sys-color-secondary-container': '#2c3c31',
         }
       : {
           '--md-sys-color-primary': '#3d684b',
