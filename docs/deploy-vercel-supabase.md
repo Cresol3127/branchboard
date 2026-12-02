@@ -150,6 +150,17 @@ body (the API caps JSON at 2 MB). Client disconnects cancel the upstream request
 Moving local canvases into an account: in the local app, use Workspace tools → export a
 workspace backup, then import it in the hosted app.
 
+## Abuse protection
+
+The database and the API enforce their own limits (see AGENTS.md, "Abuse limits"). Two things
+live only in the Supabase dashboard, so check them before a public launch:
+
+- **Authentication → Rate Limits:** keep the defaults or lower them for sign-ups and sign-ins,
+  and especially for **anonymous sign-ins** (guests), per hour per IP.
+- **Authentication → Attack Protection:** keep CAPTCHA (Turnstile) on, so guests and sign-ups need
+  a solved challenge.
+- **Project settings → Usage:** set a spend cap or usage alert so a flood cannot become a bill.
+
 ## 6. Custom domain (later)
 
 Run `npx vercel domains add <domain>` (or use the Vercel MCP), then set the DNS records it

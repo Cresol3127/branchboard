@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { isProviderId, type ProviderId } from '../src/providers.js';
 import { bearerToken, type AuthUser } from './auth.js';
 import { assertPublicEndpoint } from './egress.js';
+import { createRateLimiter, defaultLimits, type LimitName, type Limits } from './rateLimit.js';
 import type { HostedServices, Lease, LeaseKind } from './hosted.js';
 import { publicModelCatalog, type CatalogOptions } from './modelCatalog.js';
 import {
@@ -38,6 +39,8 @@ export type AppOptions = ProviderOptions & {
    * be public HTTPS. Without it the server is the single-user local app.
    */
   hosted?: HostedServices & { checkEndpoint?: (baseURL: string) => Promise<void> };
+  /** Hosted-mode request limits; override pieces of the defaults (tests use small numbers). */
+  rateLimits?: Partial<Limits>;
 };
 
 type Session = { user: AuthUser; token: string };
@@ -54,6 +57,20 @@ export function createApp(options: AppOptions = {}) {
     return Boolean(name && (allowedHosts.has(name) || name.endsWith('.localhost')));
   };
   app.disable('x-powered-by');
+  // Behind Vercel's proxy the client address is the last forwarded hop; without this every
+  // visitor would share one address and one rate-limit bucket.
+  if (hosted) app.set('trust proxy', 1);
+  const limits: Limits = { ...defaultLimits, ...options.rateLimits };
+  const limiters = Object.fromEntries(
+    (Object.keys(limits) as LimitName[]).map((name) => [name, createRateLimiter(limits[name])]),
+  ) as Record<LimitName, ReturnType<typeof createRateLimiter>>;
+  const tooMany = (res: express.Response, retryAfterSeconds: number) => {
+    res.setHeader('Retry-After', String(retryAfterSeconds));
+    res.status(429).json({
+      error: `Too many requests. Please wait ${retryAfterSeconds} seconds and try again.`,
+      code: 'rate_limited',
+    });
+  };
   app.use(express.json({ limit: '2mb' }));
   // Never send credentials to the browser. Local mode has one registry for its one user;
   // hosted mode loads each signed-in user's own registry per request.
@@ -98,6 +115,12 @@ export function createApp(options: AppOptions = {}) {
       next();
       return;
     }
+    // Cheap flood guard first: it runs before any token is parsed or verified.
+    const flood = limiters.ip.hit(req.ip ?? 'unknown');
+    if (!flood.ok) {
+      tooMany(res, flood.retryAfterSeconds);
+      return;
+    }
     const token = bearerToken(req.get('authorization'));
     if (!token) {
       res.status(401).json({ error: 'Sign in to continue.', code: 'signed_out' });
@@ -110,8 +133,25 @@ export function createApp(options: AppOptions = {}) {
       res.status(401).json({ error: 'Your session expired. Sign in again.', code: 'expired' });
       return;
     }
+    const account = limiters.user.hit((res.locals.session as Session).user.id);
+    if (!account.ok) {
+      tooMany(res, account.retryAfterSeconds);
+      return;
+    }
     next();
   });
+  /** Per-account limit for one expensive route (hosted mode only; local mode has one user). */
+  const throttle =
+    (name: Exclude<LimitName, 'ip' | 'user'>): express.RequestHandler =>
+    (_req, res, next) => {
+      if (!hosted) {
+        next();
+        return;
+      }
+      const verdict = limiters[name].hit((res.locals.session as Session).user.id);
+      if (verdict.ok) next();
+      else tooMany(res, verdict.retryAfterSeconds);
+    };
 
   const session = (res: express.Response) => res.locals.session as Session;
   const registryFor = async (res: express.Response): Promise<Registry> => {
@@ -169,7 +209,7 @@ export function createApp(options: AppOptions = {}) {
     res.json({ mode: 'hosted', user: { id, email, anonymous } });
   });
   // Deletes the signed-in user (never anyone else): their keys, canvases and leases cascade.
-  app.delete('/api/account', async (_req, res) => {
+  app.delete('/api/account', throttle('account'), async (_req, res) => {
     if (!hosted) {
       res.status(404).json({ error: 'There are no accounts when BranchBoard runs locally.' });
       return;
@@ -198,7 +238,7 @@ export function createApp(options: AppOptions = {}) {
   app.get('/api/models/catalog', async (req, res) => {
     res.json(await catalog.get(req.query.refresh === '1'));
   });
-  app.post('/api/config', async (req, res) => {
+  app.post('/api/config', throttle('config'), async (req, res) => {
     // Accept the old OpenAI-only payload for existing local clients.
     const id = req.body?.provider ?? 'openai';
     if (!isProviderId(id)) {
@@ -226,7 +266,7 @@ export function createApp(options: AppOptions = {}) {
         .json({ error: error instanceof Error ? error.message : 'Unable to save settings.' });
     }
   });
-  app.get('/api/providers/:provider/models', async (req, res) => {
+  app.get('/api/providers/:provider/models', throttle('discovery'), async (req, res) => {
     const id = req.params.provider;
     if (!isProviderId(id)) {
       res.status(400).json({ error: 'Unknown AI provider.' });
@@ -310,7 +350,7 @@ export function createApp(options: AppOptions = {}) {
         });
     }
   });
-  app.post('/api/providers/:provider/test-model', async (req, res) => {
+  app.post('/api/providers/:provider/test-model', throttle('test'), async (req, res) => {
     const id = req.params.provider;
     const model = req.body?.model;
     if (
@@ -409,7 +449,7 @@ export function createApp(options: AppOptions = {}) {
       void release();
     }
   });
-  app.post('/api/chat', async (req, res) => {
+  app.post('/api/chat', throttle('chat'), async (req, res) => {
     const provider = req.body?.provider ?? 'openai';
     if (!isProviderId(provider)) {
       res.status(400).json({ error: 'Unknown AI provider.' });
