@@ -94,7 +94,7 @@
 }
 
 .token-island > header > svg {
-  color: var(--accent);
+  color: var(--md-sys-color-primary, var(--accent));
   flex-shrink: 0;
 }
 
