@@ -65,6 +65,15 @@ Import conversations and backups, export images or PDFs, and manage snapshots.
   <img src="images/workspace-tools-light.png" alt="Workspace tools menu">
 </picture>
 
+## Models
+
+Connect an AI provider and pick a default model. Keys stay on the server and are never shown.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/models-dark.png">
+  <img src="images/models-light.png" alt="Models panel for connecting an AI provider">
+</picture>
+
 ## Settings
 
 Pick a theme and palette, or create your own, and arrange panel windows.
