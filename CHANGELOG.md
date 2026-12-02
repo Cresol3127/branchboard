@@ -6,6 +6,9 @@ sources; original v1.1–v1.5 release dates are unknown.
 
 ## Unreleased
 
+- BranchBoard now tells you when you are offline (and when you are back) and still opens from your
+  device after a reload. Signed-in accounts open their local canvases offline and sync when the
+  connection returns.
 - The model picker now offers only models your saved API key can use (embedding, speech and image
   models are filtered out). Models the key can use but that are not the latest appear under "Also
   available to your key"; if the check fails the public list is shown with a note.

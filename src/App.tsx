@@ -95,6 +95,7 @@ import { CrashTestHook, NotFound } from './components/ErrorPages';
 import { AccountMenu } from './components/AccountMenu';
 import { AuthSplash, SignIn } from './components/SignIn';
 import { SyncConflicts } from './components/SyncConflicts';
+import { ConnectionNotice } from './components/ConnectionNotice';
 import { MergeBasket } from './components/MergeBasket';
 import { hostedMode } from './hostedMode';
 import { decideMerge, startGuest, startSync, stopSync, useSync } from './sync';
@@ -1070,6 +1071,7 @@ function Workspace() {
           </div>
         )}
         <section ref={canvas} className="canvas-area" aria-label="Infinite canvas">
+          <ConnectionNotice />
           <div
             className="board-tools"
             role="toolbar"

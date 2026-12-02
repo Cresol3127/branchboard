@@ -1346,3 +1346,37 @@ kbd {
   max-height: 40vh;
   overflow-y: auto;
 }
+
+/* ---- Connection notice: a slim banner across the top of the canvas; tools step down --------- */
+.connection-notice {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 16px;
+  background: var(--elevation-bar);
+  box-shadow: var(--bar-shadow);
+  color: var(--text);
+  font-size: var(--type-small);
+  line-height: 1.4;
+  pointer-events: none;
+}
+.connection-notice[data-online='false'] svg {
+  color: var(--md-sys-color-error, #b3261e);
+}
+.connection-notice[data-online='true'] svg {
+  color: var(--accent);
+}
+/* Whatever floats at the top of the canvas moves down by the banner's height. */
+body[data-offline] .canvas-area :is(.board-tools, .token-island, .annotation-panel) {
+  margin-top: 40px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connection-notice {
+    animation: motion-fade-in var(--motion-effects-default) var(--ease-effects-default);
+  }
+}

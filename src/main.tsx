@@ -32,3 +32,11 @@ createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </StrictMode>,
 );
+
+// Offline shell: production builds only (dev and tests never register a worker).
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* The app works without it; offline reloads simply are not available. */
+    });
+  });
