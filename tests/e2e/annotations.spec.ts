@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { command } from './helpers';
+import { command, importAsNewCanvas } from './helpers';
 
 async function setup(page: Page) {
   await page.goto('/');
@@ -38,6 +38,7 @@ test('annotation JSON round trips with independent IDs and tools fit a mobile vi
     mimeType: 'application/json',
     buffer: Buffer.from(content),
   });
+  await importAsNewCanvas(page);
   await expect.poll(async () => (await saved(page))?.items[0].id).not.toBe(original.items[0].id);
   const copy = await saved(page);
   expect(copy.items[0].layerId).toBe(copy.layers[0].id);
@@ -98,6 +99,7 @@ test('an imported annotation-only canvas fits remote marks without a saved viewp
       }),
     ),
   });
+  await importAsNewCanvas(page);
   await expect(page.getByRole('textbox', { name: 'Canvas name', exact: true })).toHaveValue(
     'Remote ink',
   );

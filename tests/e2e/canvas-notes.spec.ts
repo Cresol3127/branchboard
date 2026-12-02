@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { command } from './helpers';
+import { command, importAsNewCanvas } from './helpers';
 
 async function workspace(
   page: Page,
@@ -186,6 +186,7 @@ test('automatic conversation sizing follows saved message edits and respects col
       }),
     ),
   });
+  await importAsNewCanvas(page);
   const chat = page.locator('.react-flow__node-chat');
   await expect
     .poll(() => chat.evaluate((el) => parseFloat((el as HTMLElement).style.height)))
