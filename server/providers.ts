@@ -1,4 +1,4 @@
-import { isChatModel } from '../src/modelGeneration';
+import { isChatModel } from '../src/modelGeneration.js';
 import { readFileSync } from 'node:fs';
 import { writeFile, rename, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
