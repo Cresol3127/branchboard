@@ -2,7 +2,7 @@
 
 ## Scope and guardrails
 
-- Implement the working canvas/node/conversation core described in `SPEC.md`; the specification also contains future features that are not implemented.
+- Implement the working canvas/node/conversation core.
 - Release work is explicitly authorized by the owner: preserve original editions and artifacts, create a verified external backup before changes, and label redesigned editions with new versions and provenance. Never silently rewrite historical artifacts. Leave the pre-existing `data/` directory alone; it is not application storage.
 - Do not add placeholder AI, synthetic answers, nonfunctional controls, or hard-coded credentials. Deterministic AI fixtures belong only in tests.
 - Two modes. **Local** (default; `npm run dev`, `npm start`): a single-user, local-first app with no accounts. **Hosted** (`BRANCHBOARD_MODE=hosted` on the server, `VITE_BRANCHBOARD_MODE=hosted` in the build; Vercel + Supabase): Google/GitHub sign-in, per-user encrypted provider keys and per-user synced canvases. Local behaviour must never depend on hosted code paths. Deploy runbook: `docs/deploy-vercel-supabase.md`.
