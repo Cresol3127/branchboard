@@ -19,8 +19,7 @@ RELEASES = ROOT / 'releases'
 SOURCE_PATHS = ['src', 'server', 'public', 'tests', 'scripts', 'docs',
     'package.json', 'package-lock.json', 'index.html', 'tsconfig.json',
     'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', '.env.example',
-    '.gitignore', '.prettierignore', '.prettierrc.json', 'README.md', 'AGENTS.md',
-    'CHANGELOG.md']
+    '.gitignore', '.prettierignore', '.prettierrc.json', 'README.md', 'AGENTS.md']
 RUNTIME_PATHS = ['dist', 'dist-server', 'package.json', 'package-lock.json', 'README.md', '.env.example']
 
 
@@ -137,7 +136,7 @@ def main():
             assert verification.get('cleanInstall', {}).get('status') == 'passed', 'Fresh-install verification required'
         notes = f'''# BranchBoard {version} — {DATE}
 
-{'Material workspace release. See the source CHANGELOG.md.' if minor == 6 else f'Explicitly labeled refreshed edition of original v1.{minor}; not a rewritten historical release.'}
+{'Material workspace release. See the GitHub release notes.' if minor == 6 else f'Explicitly labeled refreshed edition of original v1.{minor}; not a rewritten historical release.'}
 
 Originals and their built assets remain unchanged. No v1.0 implementation was invented.
 No workspace migration, paid AI verification, hosted service or unfinished attachment/recovery feature.
