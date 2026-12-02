@@ -20,6 +20,10 @@ import type { Board, WorkspaceOrganization } from './types';
  * check so concurrent edits from two devices produce a conflict copy instead of a lost edit.
  * Organization and the open canvas are last-writer-wins. Snapshots stay on the device.
  */
+/** Mirrors the limits in supabase/migrations/*_abuse_limits.sql. */
+const MAX_SYNCED_BOARDS = 100;
+const MAX_SYNCED_MB = 25;
+
 export type SyncStatus = 'idle' | 'loading' | 'syncing' | 'saved' | 'offline' | 'error';
 export type SyncConflict = {
   id: string;
@@ -240,6 +244,19 @@ async function pushBoards(plan: ReturnType<typeof reconcile>, order: Board[]) {
         status(
           'error',
           `“${board.name}” is too large to sync (5 MB limit). It stays on this device.`,
+        );
+        continue;
+      }
+      if (result.error.code === '54000') {
+        // Server-side abuse limits (see supabase/migrations/*_abuse_limits.sql).
+        if (result.error.message === 'write_limit')
+          throw new Error('Too many saves in the last hour. Syncing resumes shortly.');
+        refused.set(board.id, hash);
+        status(
+          'error',
+          result.error.message === 'board_limit'
+            ? `You have reached the limit of ${MAX_SYNCED_BOARDS} synced canvases. “${board.name}” stays on this device.`
+            : `Your synced canvases use all ${MAX_SYNCED_MB} MB of server storage. “${board.name}” stays on this device.`,
         );
         continue;
       }

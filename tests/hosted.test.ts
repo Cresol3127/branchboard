@@ -498,6 +498,50 @@ describe('hosted API', () => {
   });
 });
 
+describe('hosted rate limits', () => {
+  const limited = (rateLimits: Record<string, { max: number; windowMs: number }>) => {
+    const { services } = fakeServices();
+    return createApp({ hosted: { ...services, checkEndpoint: async () => {} }, rateLimits });
+  };
+
+  it('answers 429 with Retry-After once one account exceeds a route limit', async () => {
+    const url = await listen(createServer(limited({ config: { max: 2, windowMs: 60_000 } })));
+    const alice = await token(ALICE);
+    const bob = await token(BOB);
+    const save = (bearer: string) =>
+      call(`${url}/api/config`, bearer, { provider: 'openai', apiKey: 'sk-x' });
+    expect((await save(alice)).status).not.toBe(429);
+    expect((await save(alice)).status).not.toBe(429);
+    const blocked = await save(alice);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await blocked.json()).toMatchObject({ code: 'rate_limited' });
+    // Another account is unaffected, and the account's other routes still answer.
+    expect((await save(bob)).status).not.toBe(429);
+    expect((await call(`${url}/api/session`, alice)).status).toBe(200);
+  });
+
+  it('limits every API request per account and per address before verifying tokens', async () => {
+    const perUser = await listen(createServer(limited({ user: { max: 2, windowMs: 60_000 } })));
+    const alice = await token(ALICE);
+    expect((await call(`${perUser}/api/session`, alice)).status).toBe(200);
+    expect((await call(`${perUser}/api/session`, alice)).status).toBe(200);
+    expect((await call(`${perUser}/api/session`, alice)).status).toBe(429);
+
+    const perIp = await listen(createServer(limited({ ip: { max: 2, windowMs: 60_000 } })));
+    expect((await call(`${perIp}/api/session`, 'garbage')).status).toBe(401);
+    expect((await call(`${perIp}/api/session`, 'garbage')).status).toBe(401);
+    expect((await call(`${perIp}/api/session`, 'garbage')).status).toBe(429);
+  });
+
+  it('does not limit local mode', async () => {
+    const url = await listen(
+      createServer(createApp({ rateLimits: { user: { max: 1, windowMs: 60_000 } } })),
+    );
+    for (let i = 0; i < 5; i++) expect((await call(`${url}/api/config`)).status).toBe(200);
+  });
+});
+
 describe('account deletion', () => {
   it('deletes only the signed-in caller, guests included, and needs a session', async () => {
     const { services, rows, deleted } = fakeServices();
