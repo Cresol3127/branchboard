@@ -61,8 +61,7 @@ Contributions are welcome through issues and pull requests.
   and your browser and OS. Screenshots help.
 - **Pull requests:** fork the repo, create a branch, make your change and run `npm test`.
   Open a PR against `main` that explains what changed and why, and link the issue it
-  addresses. Keep PRs small and focused. The [contributor guide](AGENTS.md) covers the code
-  conventions.
+  addresses. Keep PRs small and focused.
 
 ## Made by
 
