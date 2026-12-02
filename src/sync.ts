@@ -505,7 +505,10 @@ export async function startSync(userId: string) {
     useSync.setState({ ready: true });
   } catch (error) {
     failure(error);
-    throw error;
+    // Opening offline: this device already holds the account's canvases, so use them now and
+    // sync when the connection returns (the online listener below does that).
+    if (navigator.onLine !== false || adoptFreshDevice || guestBoards.length) throw error;
+    useSync.setState({ ready: true });
   }
   unsubscribe?.();
   unsubscribe = useStore.subscribe((s, previous) => {

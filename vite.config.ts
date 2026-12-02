@@ -1,10 +1,36 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+/** Emits dist/sw.js: the offline shell worker with the hashed asset list of this build. */
+function offlineShell(): Plugin {
+  return {
+    name: 'branchboard-offline-shell',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const files = Object.keys(bundle).filter((name) => /\.(js|css|woff2)$/.test(name));
+      const urls = ['/', '/index.html', '/favicon.svg', ...files.map((name) => `/${name}`)];
+      const version = createHash('sha256')
+        .update(files.sort().join('|'))
+        .digest('hex')
+        .slice(0, 12);
+      const template = readFileSync(new URL('./scripts/sw.template.js', import.meta.url), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: template
+          .replace('__VERSION__', version)
+          .replace('__PRECACHE__', JSON.stringify(urls)),
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react()],
+    plugins: [react(), offlineShell()],
     // Prebundle lazy features too, so first use does not trigger a page reload.
     optimizeDeps: {
       include: [
