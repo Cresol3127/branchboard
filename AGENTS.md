@@ -11,7 +11,7 @@ How to use this file: read **Golden rules**, **Commands** and **Project map** fi
 5. **Do not edit `releases/` or `data/`.** `releases/` holds preserved old editions. `data/` is not app storage. Never silently rewrite old release files.
 6. **Graph logic is pure.** Put pure graph functions in `src/graph.ts` and state changes in `src/store.ts`.
 7. **Call `checkpoint()` once before a user change** (or at the start of a drag, resize or edit). Never call it for every pointer move, keystroke or streaming token.
-8. **Use design tokens.** Take colors, radii, type sizes and shadows from `src/design.css`. Never invent a one-off value.
+8. **Follow MD3E strictly.** Use Material 3 Expressive guidelines and the tokens in `src/design.css`. Never invent a one-off value.
 9. **Never overwrite saved user data silently.** Show a warning. Show quota errors.
 10. **Test before saying done.** Run `npm run build`, `npm test` and `npm run test:e2e`. For UI work also do the screenshot check in **QA protocol**.
 11. **Never claim a live paid-provider check** unless you used a real key and a real request.
@@ -252,31 +252,9 @@ docs/                   deploy-vercel-supabase.md, palette-sources.md, gallery.m
 - Palettes (`src/palettes.ts`): apply all semantic surface, text and accent roles, not just a seed. Built-ins are `layered` (`layeredSurfaces` derives the five elevation steps). Custom palettes keep the original surface mapping unless `layered` is set (new copies set it; the editor has a "Layered surfaces" toggle). Built-ins are read-only. Edits stay in memory until Save, with dirty-navigation and discard restoration. Validate color-only data, keep unreadable storage, show quota errors and contrast warnings, never recolor saved card data. Attribution is in `docs/palette-sources.md`.
 - Custom palettes are discoverable in four places: Settings → Appearance ("Create your own palette" plus a one-line invitation), the search command "Create a color palette" (`requestPaletteEditor` in `PaletteSettings.tsx`), Tips & shortcuts section 08, and the tour's "Make it yours" step before Models.
 
-## Look and feel
+## Design
 
-- Style: Material 3 Expressive with a Gemini-like feel. Use Material semantic color roles and the tokens in `src/design.css`, which loads last and is the single source of truth.
-- Elevation order, low to high: page `surface` < canvas `surface-container-low` < cards `surface-container` < floating bars `surface-container-high` (message bar, board tools, view controls, token island, annotation toolbar, selection bar, connection popup) < popups `surface-container-highest`. Use the `--elevation-*` aliases.
-- Radii (four only): `--radius-chip` 8, `--radius-field` 12 (fields, menu rows), `--radius-card` 20 (cards, popups, panels, two-row bars), `--radius-full` (buttons, single-row bars).
-- Type sizes (five only): `--type-small` 12, `--type-body` 14, `--type-large` 16, `--type-title` 22, `--type-display` 32 (only the empty-canvas greeting).
-- Selects are filled rounded fields. Focus is one 2px ring. `kbd` uses the UI font.
-- Never use ALL-CAPS tracked labels, " · " meta strings or arrow-suffixed buttons. Never use decorative gradients; the assistant marker, streaming ring and greeting word use the solid primary color.
-- CSS rules: define each selector once. Add properties to the existing rule (the last file that defines it wins) instead of redefining it elsewhere. Use `!important` only to beat inline styles (React Flow, window drag) and for reduced-motion or inert states.
-- Popups (menus, model picker, launcher, transient dialogs) share one surface in `src/popups.css` (`--popup-*` tokens). Change popups there, not per component.
-- The logo uses the pinned `--brand-container` colors and never follows the active palette. Neutral surfaces and the sage default palette stay.
-- Fonts are bundled locally. Assets must not need remote fonts or images. Workspace data never contains credentials.
-- Shell: a 64px small top app bar with a title-large canvas title. A navigation drawer with 56px full-shape items that collapses to a 64px rail on desktop; its destinations keep 44px targets behind a 48x32 pill indicator and never cause horizontal scrolling. At 700px and below there is no rail: the sidebar is a modal drawer (session-only, always starts closed) opened by "Open navigation" in the header or in a full-screen panel sheet. Escape, the scrim, choosing a canvas or opening a panel closes it.
-- Collapsed canvas numbers stay centered in 44px targets, with no inline Favorite/Delete controls and no horizontal scrolling.
-- New installations follow the system theme. Saved light/dark/system choices at `branchboard.theme` are respected.
-- Keep canvas tools contextual and mobile navigation readable.
-
-## Motion
-
-- Motion code: `src/motion.ts`, `src/motion.css`, `components/Motion.tsx`. Use the published Material 3 Expressive web tokens as they are: spatial curves at 350/500/650 ms for geometry, effects curves at 150/200/300 ms for opacity and color. Never mix the two families or invent curves.
-- Honor reduced motion in CSS and JavaScript.
-- Presence keeps the real subtree only for the exit animation: remove roles and events, make it inert, release panel guards, restore previews and abort explicit model tests when the logical close happens. Reopening mounts a fresh form, cancels stale timers and never revives discarded keys or drafts. Never clone provider-form DOM or serialize exit state.
-- Keep focus return, dirty navigation and viewport bounds. Measure popup layout without animated transforms.
-- Node motion is presentation only: never animate React Flow positioning, direct drag/resize/ports or streaming tokens, and never save in-between animation sizes. Toolbar controls become inert as soon as they collapse.
-- Test motion-enabled enter, exit and reversal, and also reduced motion.
+Follow the **Material 3 Expressive (MD3E) guidelines strictly** for every visual, layout and motion decision. When unsure, check the official guidelines instead of guessing. Take colors, shapes, type and motion from the tokens in `src/design.css` and `src/motion.ts`, never one-off values. Honor reduced motion.
 
 ## First-run tour, offline and error pages
 
