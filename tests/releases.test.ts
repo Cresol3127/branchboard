@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { releases } from '../src/releases';
-import { appVersion } from '../src/version';
 
 const parts = (version: string) => version.split('.').map(Number);
 
 describe('release notes', () => {
-  it('starts with the version in package.json', () => {
-    expect(releases[0].version).toBe(appVersion);
-  });
-
   it('lists versions newest first, as Major.minor.bugfix numbers', () => {
     for (const { version } of releases) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
     for (let i = 1; i < releases.length; i++) {

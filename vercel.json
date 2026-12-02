@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "tsc --noEmit && vite build",
+  "buildCommand": "node scripts/fetch-releases.mjs && tsc --noEmit && vite build",
   "outputDirectory": "dist",
   "regions": ["bom1"],
   "functions": {
