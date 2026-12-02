@@ -1,10 +1,13 @@
 # BranchBoard
 
 A local-first canvas for AI conversations. Lay chats out on a canvas, branch or merge their
-context, and work with several AI providers from one workspace. Your boards live in your own
-browser; an optional hosted setup adds sign-in and sync across devices.
+context, and work with several AI providers from one workspace.
 
-![BranchBoard workspace in light and dark themes](docs/images/workspace-light-dark.png)
+**Try it live: [branchboard-five.vercel.app](https://branchboard-five.vercel.app)**
+
+[![BranchBoard sample canvas](docs/images/sample-canvas-dark.png)](docs/gallery.md)
+
+More screenshots in the [gallery](docs/gallery.md).
 
 ## Features
 
@@ -16,7 +19,17 @@ browser; an optional hosted setup adds sign-in and sync across devices.
 - Drafts follow you between cards, and the app keeps working offline.
 - Light and dark themes with custom palettes.
 
-## Quick start
+## Getting started
+
+1. Open **Models → Manage providers** and add a key (OpenAI, Anthropic, Gemini, OpenRouter,
+   Groq, Ollama or any OpenAI-compatible endpoint). Keys stay on the server and are never in
+   backups.
+2. Ask a question on a card. Select an answered card to **Branch** from it.
+3. Select two or more cards and press **Merge** to give a new card both histories as context.
+4. Press **Ctrl/⌘ K** to search canvases, cards and commands. Use **Export** in the selection
+   bar to save just the cards you picked.
+
+## Run locally
 
 Requires Node.js 22.12 or later.
 
@@ -25,33 +38,29 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). To run a production build, use
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). For a production build, run
 `npm run build && npm start` and open [http://127.0.0.1:3001](http://127.0.0.1:3001).
-
-## Providers
-
-Open **Models → Manage providers** and add OpenAI, Anthropic, Google Gemini, OpenRouter,
-Groq, Ollama, Ollama Cloud or any OpenAI-compatible endpoint. Keys are stored on the local
-server (see [`.env.example`](.env.example)) and are never part of workspace backups.
-
-## Hosted mode (optional)
-
-BranchBoard can run on Vercel with Supabase for sign-in (Google, GitHub or guest) and sync
-across devices. See the [deployment guide](docs/deploy-vercel-supabase.md).
-
-## Development
 
 ```sh
 npm test            # unit and HTTP tests
 npm run test:e2e    # browser tests (run npx playwright install chromium once)
 ```
 
-More: [Changelog](CHANGELOG.md) · [Contributor guide](AGENTS.md)
+See the [releases](https://github.com/Cresol3127/branchboard/releases) for what changed and the
+[contributor guide](AGENTS.md) to get involved.
+
+## Data and security
+
+Boards and keys stay on your machine; only the selected conversation is sent to the provider you configure.
 
 ## Made by
 
-[Cresol3127](https://github.com/Cresol3127), [clwr2007](https://github.com/clwr2007),
-[ullash-naik](https://github.com/ullash-naik) and [Atharva1232](https://github.com/Atharva1232).
+- [Cresol3127](https://github.com/Cresol3127) (me)
+- [clwr2007](https://github.com/clwr2007)
+- [ullash-naik](https://github.com/ullash-naik)
+- [Atharva1232](https://github.com/Atharva1232)
+
+Thanks for building this together.
 
 ## License
 
